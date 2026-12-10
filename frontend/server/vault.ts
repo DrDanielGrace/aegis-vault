@@ -23,6 +23,8 @@ const DEPLOYMENT_PATH = resolve("../deployment/preprod.json");
 export interface Deployment {
   network: string;
   deployedAt: string | null;
+  provider?: string;
+  actors?: Record<string, string>;
   config: Record<string, number>;
   walletConfigSettings: {
     policyId: string; address: string; seedUtxo: string; launchTxHash: string;
@@ -100,25 +102,37 @@ const scan = (hash: string, net = "preprod") =>
 const scanAddr = (addr: string, net = "preprod") =>
   `https://${net === "mainnet" ? "" : "preprod."}cardanoscan.io/address/${addr}`;
 
-/** Human labels for the recorded protocol proof transactions. */
-const TX_LABELS: Record<string, string> = {
-  launchConfig: "WalletConfig Settings Launch",
-  launchPolicy: "AegisPolicy Settings Launch",
-  deployRefScripts: "CIP-33 Reference Scripts",
-  mintVault: "Vault Mint",
-  lockVesting: "Vesting Lock (30 ₳)",
-  atomicClaimIntoVault: "Atomic Vesting→Vault Claim",
-  autonomousAgentSpend: "Autonomous 4 ₳ Agent Spend",
-  escalatedGuardianSpend: "Escalated 12 ₳ Guardian Spend",
-  emergencyPause: "0-Delay Guardian EmergencyPause",
-  proposeUnpause: "Propose Unpause (timelocked)",
+/** Human labels + feed categories for the recorded protocol proof transactions. */
+interface TxMeta {
+  label: string;
+  category: "deploy" | "vesting" | "spend" | "security" | "governance";
+  amountAda?: string;
+}
+const TX_META: Record<string, TxMeta> = {
+  launchConfig: { label: "WalletConfig Settings Launch", category: "deploy" },
+  launchPolicy: { label: "AegisPolicy Settings Launch", category: "deploy" },
+  deployRefScripts: { label: "CIP-33 Reference Scripts Deploy", category: "deploy" },
+  mintVault: { label: "Vault Mint + Spender Registration", category: "deploy" },
+  lockVesting: { label: "Vesting Lock", category: "vesting", amountAda: "30" },
+  atomicClaimIntoVault: { label: "Atomic Vesting→Vault Claim", category: "vesting", amountAda: "30" },
+  autonomousAgentSpend: { label: "Autonomous Agent Spend → Vendor", category: "spend", amountAda: "4" },
+  escalatedGuardianSpend: { label: "Escalated Guardian Spend", category: "spend", amountAda: "12" },
+  emergencyPause: { label: "0-Delay Guardian EmergencyPause", category: "security" },
+  proposeUnpause: { label: "Propose Unpause (timelocked)", category: "governance" },
 };
 
-function proofLabelMap(deployment: Deployment): Map<string, string> {
-  const m = new Map<string, string>();
+interface ProofTxMeta extends TxMeta {
+  key: string;
+}
+
+function proofMetaMap(deployment: Deployment): Map<string, ProofTxMeta> {
+  const m = new Map<string, ProofTxMeta>();
   for (const [k, v] of Object.entries(deployment.proofTxs)) {
     for (const h of Array.isArray(v) ? v : [v]) {
-      if (h) m.set(h, TX_LABELS[k] ?? k);
+      if (h) {
+        const meta = TX_META[k] ?? { label: k, category: "deploy" as const };
+        m.set(h, { key: k, ...meta });
+      }
     }
   }
   return m;
@@ -144,34 +158,51 @@ async function chainTip(
 interface LiveTx {
   txHash: string;
   label: string;
+  category: string;
+  amountAda?: string;
   blockHeight?: number;
   blockTime?: number;
   cardanoscan: string;
 }
 
-/** Recent confirmed transactions touching the vault + policy addresses. */
+/** Recent confirmed protocol transactions — every recorded proof hash merged
+ *  with live block heights/timestamps where the index exposes them. */
 async function liveTxs(
   provider: NonNullable<ProviderConfig["provider"]>,
   deployment: Deployment,
   network: string,
 ): Promise<LiveTx[]> {
-  const labels = proofLabelMap(deployment);
-  const toLive = (h: string): LiveTx => ({
-    txHash: h,
-    label: labels.get(h) ?? "Protocol transaction",
-    cardanoscan: scan(h, network),
-  });
+  const metas = proofMetaMap(deployment);
+  const toLive = (h: string): LiveTx => {
+    const m = metas.get(h);
+    return {
+      txHash: h,
+      label: m?.label ?? "Protocol transaction",
+      category: m?.category ?? "deploy",
+      amountAda: m?.amountAda,
+      cardanoscan: scan(h, network),
+    };
+  };
+  const seen = new Map<string, LiveTx>();
   try {
     const get = (provider as unknown as { get?: (p: string) => Promise<unknown> }).get;
     if (!get) throw new Error("no raw GET");
-    const seen = new Map<string, LiveTx>();
-    for (const addr of [deployment.smartWallet.address, deployment.aegisPolicySettings.address]) {
+    const watch = [
+      deployment.smartWallet.address,
+      deployment.aegisPolicySettings.address,
+      deployment.linearVesting.address,
+      deployment.walletConfigSettings.address,
+    ];
+    for (const addr of watch) {
       const rows = (await get.call(
         provider,
-        `addresses/${addr}/transactions?order=desc&count=12`,
+        `addresses/${addr}/transactions?order=desc&count=20`,
       )) as { tx_hash: string; block_height: number; block_time: number }[];
       for (const r of rows ?? []) {
-        if (!seen.has(r.tx_hash)) {
+        // Only this deployment's recorded proofs — the script addresses are
+        // shared across runs (seed lives in the NFT policy, not the script),
+        // so foreign txs touching them are skipped.
+        if (metas.has(r.tx_hash) && !seen.has(r.tx_hash)) {
           const t = toLive(r.tx_hash);
           t.blockHeight = r.block_height;
           t.blockTime = r.block_time;
@@ -179,14 +210,35 @@ async function liveTxs(
         }
       }
     }
-    if (seen.size) {
-      return [...seen.values()].sort((a, b) => (b.blockTime ?? 0) - (a.blockTime ?? 0));
-    }
-    throw new Error("no rows");
   } catch {
-    // Fall back to the recorded proof hashes (block info unknown).
-    return [...labels.keys()].map(toLive);
+    // fall through — merge the recorded proofs below
   }
+  // Guarantee every recorded protocol tx appears even if the index lags.
+  for (const h of metas.keys()) {
+    if (!seen.has(h)) seen.set(h, toLive(h));
+  }
+  // Backfill block info for proofs that don't touch a watched address
+  // (e.g. the ref-script store txs live at the admin address).
+  const get = (provider as unknown as { get?: (p: string) => Promise<unknown> }).get;
+  if (get) {
+    for (const t of seen.values()) {
+      if (t.blockHeight == null) {
+        try {
+          const info = (await get.call(provider, `txs/${t.txHash}`)) as {
+            block_height?: number;
+            block_time?: number;
+          };
+          if (info?.block_height != null) t.blockHeight = info.block_height;
+          if (info?.block_time != null) t.blockTime = info.block_time;
+        } catch {
+          // leave un-timestamped
+        }
+      }
+    }
+  }
+  return [...seen.values()].sort(
+    (a, b) => (b.blockTime ?? 0) - (a.blockTime ?? 0),
+  );
 }
 
 export async function vaultState(
@@ -246,11 +298,28 @@ export async function vaultState(
     }
   }
 
-  // Decode the live policy.
+  // Decode the live policy (+ any pending timelocked proposal).
   let policy: unknown = null;
+  let pendingPolicy: unknown = null;
   if (policyUtxo?.output.plutusData) {
     const d = utxoDatum(policyUtxo) as { fields: Data[] };
     policy = aegisPolicyFromData(d.fields[0]);
+    try {
+      const some = (x: unknown): Data | null => {
+        const c = x as { alternative?: number; fields?: Data[] } | undefined;
+        return c?.alternative === 0 && c.fields?.length ? c.fields[0] : null;
+      };
+      const nextD = some(d.fields[1]);
+      const applyD = some(d.fields[2]);
+      if (nextD != null) {
+        pendingPolicy = {
+          next: aegisPolicyFromData(nextD),
+          nextApply: applyD != null ? Number(applyD) : null,
+        };
+      }
+    } catch {
+      // unfamiliar datum shape — omit the proposal field
+    }
   }
 
   // Audit chain verification against the deployment's recorded entries.
@@ -286,10 +355,55 @@ export async function vaultState(
     };
   }
 
+  // The full deployed-contracts registry for the UI matrix.
+  const contracts = [
+    {
+      name: "smart_wallet (NFT vault)",
+      role: "treasury UTxO",
+      address: deployment.smartWallet.address,
+      policyId: deployment.smartWallet.policyId,
+      cardanoscan: scanAddr(deployment.smartWallet.address, cfg.network),
+    },
+    {
+      name: "wallet_config settings",
+      role: "member/threshold policy",
+      address: deployment.walletConfigSettings.address,
+      policyId: deployment.walletConfigSettings.policyId,
+      cardanoscan: scanAddr(deployment.walletConfigSettings.address, cfg.network),
+    },
+    {
+      name: "aegis_policy_settings",
+      role: "circuit breaker + guardrails",
+      address: deployment.aegisPolicySettings.address,
+      policyId: deployment.aegisPolicySettings.policyId,
+      cardanoscan: scanAddr(deployment.aegisPolicySettings.address, cfg.network),
+    },
+    {
+      name: "linear_vesting",
+      role: "timelocked treasury funding",
+      address: deployment.linearVesting.address,
+      scriptHash: deployment.linearVesting.scriptHash,
+      cardanoscan: scanAddr(deployment.linearVesting.address, cfg.network),
+    },
+    ...Object.entries(deployment.spenders).map(([k, s]) => ({
+      name: `${k} spender (withdraw-0)`,
+      role: "CIP-33 reference script",
+      stakeAddress: s.stakeAddress,
+      scriptHash: s.scriptHash,
+      refUtxo: s.referenceScriptUtxo,
+      cardanoscan: `https://${cfg.network === "mainnet" ? "" : "preprod."}cardanoscan.io/stakeAddress/${s.stakeAddress}`,
+    })),
+  ];
+
   return {
     deployed: true,
     provider: cfg.kind,
     network: cfg.network,
+    config: deployment.config,
+    actors: deployment.actors,
+    contracts,
+    pendingPolicy,
+    autonomousProofTx: deployment.proofTxs.autonomousAgentSpend ?? null,
     chainTip: tip,
     syncedAt: new Date().toISOString(),
     liveTxs: txs,

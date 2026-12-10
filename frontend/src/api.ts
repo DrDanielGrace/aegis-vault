@@ -1,7 +1,8 @@
 /** Thin typed client for the Command Center API. */
 
 /** Mounted under /devX on hackathon.creativegrace.tech, / locally. */
-export const API_BASE = window.location.pathname.startsWith("/devX") ? "/devX" : "";
+export const API_BASE =
+  /^\/devx(?=\/|$)/i.exec(window.location.pathname)?.[0] ?? "";
 
 export interface ProviderSel {
   kind: "demeter" | "blockfrost" | "koios" | "";
@@ -36,6 +37,15 @@ export async function apiPost<T>(
   return (await r.json()) as T;
 }
 
+export interface ScenarioMeta {
+  id: string;
+  title: string;
+  category: "happy" | "attack";
+  validator: string;
+  expected: "pass" | "blocked";
+  summary: string;
+}
+
 export interface Health {
   ok: boolean;
   network: string;
@@ -44,6 +54,33 @@ export interface Health {
   blueprint: { loaded: boolean; validators: string[] };
   deployment: { deployed: boolean; at?: string };
   scenarios: string[];
+  scenarioMeta?: ScenarioMeta[];
+}
+
+export interface LiveTx {
+  txHash: string;
+  label: string;
+  category: "deploy" | "vesting" | "spend" | "security" | "governance" | string;
+  amountAda?: string;
+  blockHeight?: number;
+  blockTime?: number;
+  cardanoscan: string;
+}
+
+export interface ContractEntry {
+  name: string;
+  role: string;
+  address?: string;
+  stakeAddress?: string;
+  policyId?: string;
+  scriptHash?: string;
+  refUtxo?: string;
+  cardanoscan: string;
+}
+
+export interface PendingPolicy {
+  next: { paused?: boolean; [k: string]: unknown };
+  nextApply: number | null;
 }
 
 export interface RedTeamResult {

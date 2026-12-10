@@ -66,6 +66,82 @@ export const SCENARIOS = [
 ] as const;
 export type ScenarioName = (typeof SCENARIOS)[number];
 
+export interface ScenarioMeta {
+  id: ScenarioName;
+  title: string;
+  category: "happy" | "attack";
+  validator: string;
+  expected: "pass" | "blocked";
+  summary: string;
+}
+
+/** Human-readable context for each gauntlet scenario (surfaced via /api/health). */
+export const SCENARIO_META: ScenarioMeta[] = [
+  {
+    id: "autonomous_spend",
+    title: "Autonomous Agent Spend",
+    category: "happy",
+    validator: "guard + audit + period + fee_cap",
+    expected: "pass",
+    summary:
+      "The agent pays 4 ₳ to an approved vendor below the 10 ₳ escalation threshold — every withdraw-0 guardrail evaluates True.",
+  },
+  {
+    id: "attack_unapproved_payee",
+    title: "Payout to Unapproved Address",
+    category: "attack",
+    validator: "aegis_guard_spender",
+    expected: "blocked",
+    summary:
+      "The agent tries to pay 3 ₳ to an attacker credential outside the confirmation-of-payee allowlist.",
+  },
+  {
+    id: "attack_change_siphon",
+    title: "Change-Disguised Siphon",
+    category: "attack",
+    validator: "aegis_guard_spender",
+    expected: "blocked",
+    summary:
+      "Attacker piggybacks an input and a 5 ₳ self-output to disguise a net +2 ₳ siphon — net-outflow accounting catches it.",
+  },
+  {
+    id: "attack_escalation_bypass",
+    title: "Escalated Spend Without Guardian",
+    category: "attack",
+    validator: "aegis_guard_spender",
+    expected: "blocked",
+    summary:
+      "A 12 ₳ spend above the escalation threshold is attempted without the guardian's signature.",
+  },
+  {
+    id: "escalated_with_guardian",
+    title: "Escalated Spend With Guardian Co-Sign",
+    category: "happy",
+    validator: "guard + audit + period + fee_cap",
+    expected: "pass",
+    summary:
+      "The same 12 ₳ spend succeeds once the guardian co-signs — tiered escalation working as designed.",
+  },
+  {
+    id: "attack_period_cap",
+    title: "Rolling Period Cap Breach",
+    category: "attack",
+    validator: "lovelace_spending_period_limit",
+    expected: "blocked",
+    summary:
+      "With 16 ₳ already spent this period, a further 6 ₳ would breach the 20 ₳/hour rolling cap.",
+  },
+  {
+    id: "attack_paused_breaker",
+    title: "Spend While Circuit Breaker Paused",
+    category: "attack",
+    validator: "aegis_policy_settings + guard",
+    expected: "blocked",
+    summary:
+      "Phase 1: guardian's 0-delay EmergencyPause lands (real PASS). Phase 2: any spend is rejected while paused.",
+  },
+];
+
 const intent = (byte: number) => byte.toString(16).padStart(2, "0").repeat(32);
 
 const spendParts = (

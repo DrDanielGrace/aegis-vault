@@ -12,13 +12,14 @@ import { readFileSync, existsSync, statSync } from "node:fs";
 import { extname, join, resolve, normalize } from "node:path";
 import { resolveProvider, overrideFromHeaders } from "./env.js";
 import { vaultState, loadDeployment } from "./vault.js";
-import { runRedTeam, SCENARIOS } from "./redteam.js";
+import { runRedTeam, SCENARIOS, SCENARIO_META } from "./redteam.js";
 import { x402Challenge, x402Verify } from "./x402.js";
 import { buildUnsigned, type TxBuildRequest } from "./txbuild.js";
 
 const PORT = Number(process.env.FRONTEND_PORT ?? 4173);
 const DIST = resolve("dist");
 const BLUEPRINT = resolve("../blueprint/plutus.json");
+const PITCH_PDF = resolve("../pitch/AegisVault-Pitch.pdf");
 
 const MIME: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
@@ -44,7 +45,11 @@ function blueprintStatus(): { loaded: boolean; validators: string[] } {
 }
 
 const json = (res: ServerResponse, status: number, body: unknown, headers: Record<string, string> = {}) => {
-  res.writeHead(status, { "content-type": "application/json", ...headers });
+  res.writeHead(status, {
+    "content-type": "application/json",
+    "cache-control": "no-store",
+    ...headers,
+  });
   res.end(JSON.stringify(body, (_k, v) => (typeof v === "bigint" ? v.toString() : v)));
 };
 
@@ -57,10 +62,14 @@ async function readBody(req: IncomingMessage): Promise<string> {
 const server = createServer(async (req, res) => {
   const url = new URL(req.url ?? "/", `http://localhost:${PORT}`);
   // Serve identically at / (local `just frontend`) and /devX (hosted subpath).
-  let path = url.pathname;
-  if (path === "/devX" || path.startsWith("/devX/")) {
-    path = path.slice("/devX".length) || "/";
+  const raw = url.pathname;
+  // Canonicalize the subpath root: `/devX` without trailing slash redirects to
+  // `/devX/` so the Vite `base: "./"` assets resolve under `/devX/assets/...`.
+  if (/^\/devx$/i.test(raw)) {
+    res.writeHead(302, { location: "/devX/" });
+    return res.end();
   }
+  const path = raw.replace(/^\/devx(?=\/)/i, "");
   const override = overrideFromHeaders(req.headers as never);
   const cfg = resolveProvider(override);
 
@@ -76,6 +85,7 @@ const server = createServer(async (req, res) => {
         blueprint: bp,
         deployment: deployment ? { deployed: true, at: deployment.deployedAt } : { deployed: false },
         scenarios: SCENARIOS,
+        scenarioMeta: SCENARIO_META,
       });
     }
 
@@ -107,6 +117,19 @@ const server = createServer(async (req, res) => {
       const body = JSON.parse((await readBody(req)) || "{}") as TxBuildRequest;
       const out = await buildUnsigned(cfg, body);
       return json(res, "error" in out ? 400 : 200, out);
+    }
+
+    // -------------------------------------------------- pitch deck
+    if (path === "/pitch/AegisVault-Pitch.pdf") {
+      if (!existsSync(PITCH_PDF)) {
+        return json(res, 404, { error: "pitch deck not found — expected pitch/AegisVault-Pitch.pdf" });
+      }
+      res.writeHead(200, {
+        "content-type": "application/pdf",
+        "content-length": statSync(PITCH_PDF).size,
+        "cache-control": "public, max-age=300",
+      });
+      return res.end(readFileSync(PITCH_PDF));
     }
 
     // -------------------------------------------------- static (Vite dist)
