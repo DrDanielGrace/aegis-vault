@@ -17,9 +17,10 @@ import {
 const NETWORK_IDS = { preview: 0, preprod: 0, mainnet: 1 } as const;
 export type Network = keyof typeof NETWORK_IDS;
 
-// Demeter's Blockfrost-compatible API, authenticated by the key in the hostname.
-const demeterUrl = (network: Network, apiKey: string) =>
-  `https://${apiKey}.cardano-${network}.blockfrost-m1.demeter.run/api/v0`;
+// Demeter's Blockfrost-compatible API on dmtr.host; the API key travels in
+// the dmtr-api-key / project_id headers (attached in createProvider).
+const demeterUrl = (network: Network) =>
+  `https://cardano-${network}.blockfrost-m1.dmtr.host`;
 
 // How this project reaches the chain. The choice is driven entirely by the
 // shared ../.env, which is the cardano-init interface contract's connection
@@ -37,6 +38,7 @@ export type ChainProvider = BlockfrostProvider | KoiosProvider | YaciProvider;
 
 export type ProviderConfig =
   | { kind: "yaci"; url: string; adminUrl?: string }
+  | { kind: "demeter"; url: string; apiKey?: string; network: Network }
   | { kind: "blockfrost"; url: string }
   | { kind: "koios"; apiKey: string; network: Network };
 
@@ -89,15 +91,14 @@ export function loadEnv(
     const demeterUrlOverride = (process.env.DEMETER_BLOCKFROST_URL ?? "").trim();
     if (demeterKey || demeterUrlOverride) {
       // Demeter exposes a Blockfrost-compatible API. A full instance URL wins;
-      // otherwise the standard Demeter URL is derived from key + network.
+      // otherwise the standard dmtr.host URL is derived from the network.
       provider = {
-        kind: "blockfrost",
+        kind: "demeter",
         url:
           demeterUrlOverride ||
-          demeterUrl(
-            network in NETWORK_IDS ? network : "preprod",
-            demeterKey,
-          ),
+          demeterUrl(network in NETWORK_IDS ? network : "preprod"),
+        apiKey: demeterKey || undefined,
+        network: network in NETWORK_IDS ? network : "preprod",
       };
     } else if (blockfrostKey) {
       provider = { kind: "blockfrost", url: blockfrostKey };
@@ -137,6 +138,22 @@ export function createProvider(config: ProviderConfig): ChainProvider {
     return config.adminUrl
       ? new YaciProvider(config.url, config.adminUrl)
       : new YaciProvider(config.url);
+  }
+  if (config.kind === "demeter") {
+    // Mesh's URL-mode BlockfrostProvider attaches no auth headers and pins
+    // _network to "mainnet" — patch both for Demeter's dmtr.host endpoint.
+    const p = new BlockfrostProvider(config.url.replace(/\/+$/, ""));
+    const internals = p as unknown as {
+      _network: string;
+      _axiosInstance: { defaults: { headers: { common: Record<string, string> } } };
+    };
+    internals._network = config.network;
+    if (config.apiKey) {
+      const headers = internals._axiosInstance.defaults.headers.common;
+      headers["dmtr-api-key"] = config.apiKey;
+      headers["project_id"] = config.apiKey;
+    }
+    return p;
   }
   if (config.kind === "koios") {
     return new KoiosProvider(

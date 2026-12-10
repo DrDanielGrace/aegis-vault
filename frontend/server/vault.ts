@@ -100,6 +100,95 @@ const scan = (hash: string, net = "preprod") =>
 const scanAddr = (addr: string, net = "preprod") =>
   `https://${net === "mainnet" ? "" : "preprod."}cardanoscan.io/address/${addr}`;
 
+/** Human labels for the recorded protocol proof transactions. */
+const TX_LABELS: Record<string, string> = {
+  launchConfig: "WalletConfig Settings Launch",
+  launchPolicy: "AegisPolicy Settings Launch",
+  deployRefScripts: "CIP-33 Reference Scripts",
+  mintVault: "Vault Mint",
+  lockVesting: "Vesting Lock (30 ₳)",
+  atomicClaimIntoVault: "Atomic Vesting→Vault Claim",
+  autonomousAgentSpend: "Autonomous 4 ₳ Agent Spend",
+  escalatedGuardianSpend: "Escalated 12 ₳ Guardian Spend",
+  emergencyPause: "0-Delay Guardian EmergencyPause",
+  proposeUnpause: "Propose Unpause (timelocked)",
+};
+
+function proofLabelMap(deployment: Deployment): Map<string, string> {
+  const m = new Map<string, string>();
+  for (const [k, v] of Object.entries(deployment.proofTxs)) {
+    for (const h of Array.isArray(v) ? v : [v]) {
+      if (h) m.set(h, TX_LABELS[k] ?? k);
+    }
+  }
+  return m;
+}
+
+/** Live chain tip via the provider's raw GET (Blockfrost-compatible APIs). */
+async function chainTip(
+  provider: NonNullable<ProviderConfig["provider"]>,
+): Promise<{ height: number; slot: number; time: number; hash: string } | null> {
+  try {
+    const b = (await (
+      provider as unknown as { get?: (p: string) => Promise<unknown> }
+    ).get?.("blocks/latest")) as
+      | { height?: number; slot?: number; time?: number; hash?: string }
+      | undefined;
+    if (!b?.height) return null;
+    return { height: b.height, slot: Number(b.slot), time: Number(b.time), hash: String(b.hash) };
+  } catch {
+    return null;
+  }
+}
+
+interface LiveTx {
+  txHash: string;
+  label: string;
+  blockHeight?: number;
+  blockTime?: number;
+  cardanoscan: string;
+}
+
+/** Recent confirmed transactions touching the vault + policy addresses. */
+async function liveTxs(
+  provider: NonNullable<ProviderConfig["provider"]>,
+  deployment: Deployment,
+  network: string,
+): Promise<LiveTx[]> {
+  const labels = proofLabelMap(deployment);
+  const toLive = (h: string): LiveTx => ({
+    txHash: h,
+    label: labels.get(h) ?? "Protocol transaction",
+    cardanoscan: scan(h, network),
+  });
+  try {
+    const get = (provider as unknown as { get?: (p: string) => Promise<unknown> }).get;
+    if (!get) throw new Error("no raw GET");
+    const seen = new Map<string, LiveTx>();
+    for (const addr of [deployment.smartWallet.address, deployment.aegisPolicySettings.address]) {
+      const rows = (await get.call(
+        provider,
+        `addresses/${addr}/transactions?order=desc&count=12`,
+      )) as { tx_hash: string; block_height: number; block_time: number }[];
+      for (const r of rows ?? []) {
+        if (!seen.has(r.tx_hash)) {
+          const t = toLive(r.tx_hash);
+          t.blockHeight = r.block_height;
+          t.blockTime = r.block_time;
+          seen.set(r.tx_hash, t);
+        }
+      }
+    }
+    if (seen.size) {
+      return [...seen.values()].sort((a, b) => (b.blockTime ?? 0) - (a.blockTime ?? 0));
+    }
+    throw new Error("no rows");
+  } catch {
+    // Fall back to the recorded proof hashes (block info unknown).
+    return [...labels.keys()].map(toLive);
+  }
+}
+
 export async function vaultState(
   cfg: ProviderConfig,
 ): Promise<Record<string, unknown>> {
@@ -124,11 +213,13 @@ export async function vaultState(
   const fetchAt = async (address: string) =>
     address ? provider.fetchAddressUTxOs(address) : [];
 
-  const [walletUtxos, policyUtxos, configUtxos, vestingUtxos] = await Promise.all([
+  const [walletUtxos, policyUtxos, configUtxos, vestingUtxos, tip, txs] = await Promise.all([
     fetchAt(deployment.smartWallet.address),
     fetchAt(deployment.aegisPolicySettings.address),
     fetchAt(deployment.walletConfigSettings.address),
     fetchAt(deployment.linearVesting.address),
+    chainTip(provider),
+    liveTxs(provider, deployment, cfg.network),
   ]);
 
   const walletUtxo = walletUtxos.find((u) =>
@@ -199,6 +290,9 @@ export async function vaultState(
     deployed: true,
     provider: cfg.kind,
     network: cfg.network,
+    chainTip: tip,
+    syncedAt: new Date().toISOString(),
+    liveTxs: txs,
     wallet: walletUtxo
       ? {
           address: deployment.smartWallet.address,

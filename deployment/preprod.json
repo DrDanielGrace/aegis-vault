@@ -1,12 +1,13 @@
 {
   "network": "preprod",
-  "deployedAt": null,
+  "deployedAt": "2026-12-10T21:41:07.392Z",
+  "provider": "demeter",
   "actors": {
-    "admin": "",
-    "agent": "",
-    "guardian": "",
-    "vendor": "",
-    "vendorAddress": ""
+    "admin": "ae6b05c0b3f5e5c7c5d573d42f31910d1401400c9cb20a393256196b",
+    "agent": "ee47c6b634bef8bb3601d72cf4e88727000f41b958dd0cf5a0c44423",
+    "guardian": "e4281c21fac658d39be7da93f0679352892d7ed0f6def04a30839074",
+    "vendor": "9c31414501b80911b6fe7bbfe7276053fca3771a20f1c723191b2fec",
+    "vendorAddress": "addr_test1vzwrzs29qxuqjydkleamlee8vpflegmhrgs0r3errydjlmqlt67fy"
   },
   "config": {
     "escalationThreshold": 10000000,
@@ -16,48 +17,116 @@
     "feeCap": 5000000
   },
   "walletConfigSettings": {
-    "policyId": "",
-    "address": "",
-    "seedUtxo": "",
-    "launchTxHash": ""
+    "policyId": "4caf724ff1345f03f9a4dcb8bcff6879f2bc75cb07fa10f83bfa5240",
+    "address": "addr_test1wpx27uj07y697qle5nwt308ldpul90r4evrl5y8c80a9ysqj7hg99",
+    "seedUtxo": "8f52480e44ac0e3be52aca03cc2cf06ebb13713593ac95b1dac6c173027929fc#0",
+    "launchTxHash": "e2f49948e1b3accb6353ebc47a48f9c2e0fa7e96dde4682c81df3f91fe7e112a"
   },
   "aegisPolicySettings": {
-    "policyId": "",
-    "address": "",
-    "seedUtxo": "",
-    "launchTxHash": "",
-    "policy": null
+    "policyId": "1cd4d73932539256299f1b4389d204ec6bf06be9aa72b0764d5c5ba2",
+    "address": "addr_test1wqwdf4eexffey43fnud58zwjqnkxhurtax489vrkf4w9hgs0ta4hs",
+    "seedUtxo": "8f52480e44ac0e3be52aca03cc2cf06ebb13713593ac95b1dac6c173027929fc#1",
+    "launchTxHash": "b9dfd294ed9fa97eaced710f5e2b41d3143841676028d9a7790ed6527d278e8f",
+    "policy": {
+      "paused": false,
+      "escalationThreshold": 10000000,
+      "guardian": {
+        "kind": "key",
+        "hash": "e4281c21fac658d39be7da93f0679352892d7ed0f6def04a30839074"
+      },
+      "allowedPayees": [
+        {
+          "kind": "key",
+          "hash": "9c31414501b80911b6fe7bbfe7276053fca3771a20f1c723191b2fec"
+        }
+      ]
+    }
   },
   "smartWallet": {
-    "policyId": "",
-    "address": "",
-    "seedUtxo": "",
-    "mintTxHash": ""
+    "policyId": "6b05d6d8af96927ac95e8fd7099201e17b52a67e53baf5e631560aba",
+    "address": "addr_test1wp4st4kc47tfy7kft68awzvjq8shk54x0efm4a0xx9tq4wsunrtsz",
+    "seedUtxo": "8f52480e44ac0e3be52aca03cc2cf06ebb13713593ac95b1dac6c173027929fc#2",
+    "mintTxHash": "8a480e8410750c0b267a43db750e9fd62d450e1b250f80123c88fe6196b03f62"
   },
   "linearVesting": {
-    "scriptHash": "",
-    "address": "",
-    "lockTxHash": "",
-    "atomicClaimTxHash": "",
-    "datum": null
+    "scriptHash": "22de5b9b3db7c2e9f7cef943d5c8a6e667193114328c9676276a8bb1",
+    "address": "addr_test1wq3dukum8kmu960hemu584wg5mnxwxf3zsege9nkya4ghvg0mmkaq",
+    "lockTxHash": "0a6b5cb00c4ed8ff89fb2411c992f4e51804642bb66b1b3dda877401dd3b9dff",
+    "atomicClaimTxHash": "0e2d2308a6c58567e6d0ed62c892449cf3970f8ccf2e48ad5c666b51d43bae94",
+    "datum": {
+      "beneficiary": {
+        "kind": "key",
+        "hash": "ee47c6b634bef8bb3601d72cf4e88727000f41b958dd0cf5a0c44423"
+      },
+      "locker": {
+        "kind": "key",
+        "hash": "ae6b05c0b3f5e5c7c5d573d42f31910d1401400c9cb20a393256196b"
+      },
+      "vesting": [
+        {
+          "policyId": "",
+          "assetName": "",
+          "total": "30000000"
+        }
+      ],
+      "startTime": 1796938443676,
+      "endTime": 1796938503676,
+      "recoveryTime": 1797024963676
+    }
   },
   "spenders": {
-    "guard": { "scriptHash": "", "stakeAddress": "", "referenceScriptUtxo": "" },
-    "audit": { "scriptHash": "", "stakeAddress": "", "referenceScriptUtxo": "" },
-    "periodLimit": { "scriptHash": "", "stakeAddress": "", "referenceScriptUtxo": "" },
-    "feeCap": { "scriptHash": "", "stakeAddress": "", "referenceScriptUtxo": "" }
+    "guard": {
+      "scriptHash": "57195d0e3e970163f33c7057dd1b090948e382f5d5380d6aaf8a4fb6",
+      "stakeAddress": "stake_test17pt3jhgw86tszcln83c90hgmpyy53cuz7h2nsrt2479yldsy7sxf4",
+      "referenceScriptUtxo": "e76b7cedf391b5157e56ebc16e6b4c2214444adddad5039eadca378bf168c0cd#0"
+    },
+    "audit": {
+      "scriptHash": "b3a429040996cbeab1124912c34be57e83ea71432a852ce905352050",
+      "stakeAddress": "stake_test17ze6g2gypxtvh643zfy39s6tu4lg86n3gv4g2t8fq56jq5qell50c",
+      "referenceScriptUtxo": "e76b7cedf391b5157e56ebc16e6b4c2214444adddad5039eadca378bf168c0cd#1"
+    },
+    "periodLimit": {
+      "scriptHash": "66d4d9f50218d6f77f2ce8e659f29e7b5dc4ce07b27ba668b29c6076",
+      "stakeAddress": "stake_test17pndfk04qgvddaml9n5wvk0jnea4m3xwq7e8hfngk2wxqas765rml",
+      "referenceScriptUtxo": "6ba760abe3bfb28b165da5c0334b52ef9bb623326664009f659fb750d0730ec2#0"
+    },
+    "feeCap": {
+      "scriptHash": "4f44eb199f4c751d4366133448ae2ab862d98a892ecf87b7a96e4553",
+      "stakeAddress": "stake_test17p85f6cenax8282rvcfngj9w92ux9kv23yhvlpah49hy25ctmt260",
+      "referenceScriptUtxo": "6ba760abe3bfb28b165da5c0334b52ef9bb623326664009f659fb750d0730ec2#1"
+    }
   },
   "proofTxs": {
-    "launchConfig": "",
-    "launchPolicy": "",
-    "deployRefScripts": [],
-    "mintVault": "",
-    "lockVesting": "",
-    "atomicClaimIntoVault": "",
-    "autonomousAgentSpend": "",
-    "escalatedGuardianSpend": "",
-    "emergencyPause": "",
-    "proposeUnpause": ""
+    "launchConfig": "e2f49948e1b3accb6353ebc47a48f9c2e0fa7e96dde4682c81df3f91fe7e112a",
+    "launchPolicy": "b9dfd294ed9fa97eaced710f5e2b41d3143841676028d9a7790ed6527d278e8f",
+    "deployRefScripts": [
+      "e76b7cedf391b5157e56ebc16e6b4c2214444adddad5039eadca378bf168c0cd",
+      "6ba760abe3bfb28b165da5c0334b52ef9bb623326664009f659fb750d0730ec2"
+    ],
+    "mintVault": "8a480e8410750c0b267a43db750e9fd62d450e1b250f80123c88fe6196b03f62",
+    "lockVesting": "0a6b5cb00c4ed8ff89fb2411c992f4e51804642bb66b1b3dda877401dd3b9dff",
+    "atomicClaimIntoVault": "0e2d2308a6c58567e6d0ed62c892449cf3970f8ccf2e48ad5c666b51d43bae94",
+    "autonomousAgentSpend": "08fde3247343ef8c3a316c0415f2d7df9a3536668c8bc894cb19e5d60b9502f9",
+    "escalatedGuardianSpend": "b84e30c8372a8041655f4ecf4353de21fa962ff3d8e589da859fc8e7018c8e15",
+    "emergencyPause": "92afc01105629afff766eb05dd71de595ca5e148e9950b05320348f1c946ebc6",
+    "proposeUnpause": "9215fa10659639ab9357ba9ec22d27884d5712a6cbc7af7b68749e35cabb4d58"
   },
-  "auditEntries": []
+  "auditEntries": [
+    {
+      "seq": 1,
+      "intentLabel": "aegis:autonomous_spend",
+      "intentHashHex": "283a29f77bea1d100dfc313c731932583d418184941ae4ceae76d858914baea8",
+      "outflowLovelace": "4000000",
+      "txHash": "08fde3247343ef8c3a316c0415f2d7df9a3536668c8bc894cb19e5d60b9502f9",
+      "tipHash": "3d9517c10f284d1c23adc8092f89c57e7d8b72f20ae090e83a0c8b0d0bd10eef"
+    },
+    {
+      "seq": 2,
+      "intentLabel": "aegis:escalated_spend",
+      "intentHashHex": "716f244da35114fad9f1ace1c6d8770d2810811ab8b294c5c94a44071298d16b",
+      "outflowLovelace": "12000000",
+      "txHash": "b84e30c8372a8041655f4ecf4353de21fa962ff3d8e589da859fc8e7018c8e15",
+      "tipHash": "67463164744d5a775fe3c28745e05f399f69dbe9f41aa502f3d904d11bff5e07"
+    }
+  ]
 }

@@ -56,7 +56,11 @@ async function readBody(req: IncomingMessage): Promise<string> {
 
 const server = createServer(async (req, res) => {
   const url = new URL(req.url ?? "/", `http://localhost:${PORT}`);
-  const path = url.pathname;
+  // Serve identically at / (local `just frontend`) and /devX (hosted subpath).
+  let path = url.pathname;
+  if (path === "/devX" || path.startsWith("/devX/")) {
+    path = path.slice("/devX".length) || "/";
+  }
   const override = overrideFromHeaders(req.headers as never);
   const cfg = resolveProvider(override);
 

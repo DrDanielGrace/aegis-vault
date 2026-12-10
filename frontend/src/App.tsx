@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  API_BASE,
   apiGet,
   apiPost,
   type Health,
@@ -26,6 +27,13 @@ const cardanoNs = () => (window as unknown as { cardano?: CardanoNs }).cardano ?
 
 export function App() {
   const [health, setHealth] = useState<Health | null>(null);
+  const [theme, setTheme] = useState(
+    () => localStorage.getItem("cg-theme") || "dark",
+  );
+  useEffect(() => {
+    document.documentElement.setAttribute("data-theme", theme);
+    localStorage.setItem("cg-theme", theme);
+  }, [theme]);
   const [provider, setProvider] = useState<ProviderSel>({ kind: "", key: "", url: "" });
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [vault, setVault] = useState<Record<string, any> | null>(null);
@@ -39,11 +47,15 @@ export function App() {
   const [x402Hash, setX402Hash] = useState("");
   const [tamper, setTamper] = useState(false);
   const [txOut, setTxOut] = useState("");
+  const [autoSync, setAutoSync] = useState(true);
+  const [syncedAt, setSyncedAt] = useState<number | null>(null);
+  const [now, setNow] = useState(Date.now());
 
   const refresh = useCallback(async (sel: ProviderSel = provider) => {
     try {
       setHealth(await apiGet("/api/health", sel));
       setVault(await apiGet("/api/vault/state", sel));
+      setSyncedAt(Date.now());
       setVaultErr("");
     } catch (e) {
       setVaultErr(String(e));
@@ -52,6 +64,19 @@ export function App() {
 
   useEffect(() => {
     refresh();
+  }, []);
+
+  // 15 s live preprod auto-sync.
+  useEffect(() => {
+    if (!autoSync) return;
+    const t = setInterval(() => refresh(), 15_000);
+    return () => clearInterval(t);
+  }, [autoSync, refresh]);
+
+  // 1 s ticker for the "Synced Xs ago" readout.
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1_000);
+    return () => clearInterval(t);
   }, []);
 
   const applyProvider = async () => {
@@ -93,13 +118,13 @@ export function App() {
   };
 
   const request402 = async () => {
-    const r = await fetch("/api/x402/intelligence", { headers: headers(provider) });
+    const r = await fetch(`${API_BASE}/api/x402/intelligence`, { headers: headers(provider) });
     const body = await r.json();
     setX402({ challenge: { status: r.status, headers: r.headers.get("x-payment-required"), body } });
   };
 
   const verify402 = async () => {
-    const r = await fetch(`/api/x402/intelligence?txHash=${encodeURIComponent(x402Hash.trim())}`, { headers: headers(provider) });
+    const r = await fetch(`${API_BASE}/api/x402/intelligence?txHash=${encodeURIComponent(x402Hash.trim())}`, { headers: headers(provider) });
     const body = await r.json();
     setX402((x) => ({ ...x, verify: { status: r.status, body } }));
   };
@@ -128,10 +153,18 @@ export function App() {
 
   return (
     <div className="app">
+      <div className="chrome">
+        <span className="lights"><i /><i /><i /></span>
+        <span className="path">~/aegis-vault · cardano-preprod</span>
+        <a className="back" href="https://hackathon.creativegrace.tech" target="_blank" rel="noreferrer">
+          hackathon.creativegrace.tech ↗
+        </a>
+      </div>
       <header className="topbar">
         <div className="brand">
           <span className="logo">⬡</span>
           <div>
+            <div className="eyebrow">Creative Grace Studios · Cardano DevX Hackathon</div>
             <h1>AegisVault</h1>
             <span className="sub">Preprod Command Center · On-Chain Agent Guardrails</span>
           </div>
@@ -140,6 +173,24 @@ export function App() {
           <span className="pill net">{health?.network ?? "preprod"}</span>
           <button className="pill provider" onClick={() => setDrawerOpen(!drawerOpen)}>
             ◈ {providerActive}
+          </button>
+          {vault?.chainTip && (
+            <span className={`pill live ${autoSync ? "" : "paused"}`}>
+              <span className="cg-dot" />
+              LIVE PREPROD SYNC · block #{vault.chainTip.height.toLocaleString()} · slot{" "}
+              {vault.chainTip.slot.toLocaleString()}
+              {syncedAt ? ` · synced ${Math.max(0, Math.floor((now - syncedAt) / 1000))}s ago` : ""}
+            </span>
+          )}
+          <button className="pill dim" onClick={() => refresh()}>sync now</button>
+          <button className="pill dim" onClick={() => setAutoSync(!autoSync)}>
+            auto-sync {autoSync ? "on" : "off"}
+          </button>
+          <button
+            className="pill dim"
+            onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+          >
+            {theme === "dark" ? "☀ light" : "☾ dark"}
           </button>
           {walletName ? (
             <span className="pill wallet">◉ {walletName}</span>
@@ -191,8 +242,50 @@ export function App() {
       )}
 
       <main>
+        <div className="grid kpis">
+          <div className="card kpi">
+            <div className="k">Vault Balance</div>
+            <div className="v accent">{vault?.wallet ? fmt(vault.wallet.balanceLovelace) : "—"}</div>
+          </div>
+          <div className="card kpi">
+            <div className="k">Circuit Breaker</div>
+            <div className={`v ${vault?.policy?.paused ? "warn" : "ok"}`}>
+              {vault?.policy ? (vault.policy.paused ? "PAUSED" : "ARMED") : "—"}
+            </div>
+          </div>
+          <div className="card kpi">
+            <div className="k">Audit Chain</div>
+            <div className={`v ${vault?.auditChain?.verified ? "ok" : ""}`}>
+              {vault?.auditChain ? (vault.auditChain.verified ? `seq ${vault.auditState?.seq ?? "?"} · verified` : "unverified") : "—"}
+            </div>
+          </div>
+          <div className="card kpi">
+            <div className="k">Preprod Block</div>
+            <div className="v accent">{vault?.chainTip ? `#${vault.chainTip.height.toLocaleString()}` : "—"}</div>
+          </div>
+        </div>
+
         <Section title="Vault Telemetry" id="telemetry">
           <VaultPanel vault={vault} error={vaultErr} />
+        </Section>
+
+        <Section title="Live Preprod Protocol Transactions" id="livetx">
+          <div className="card txfeed">
+            {(vault?.liveTxs ?? []).length === 0 && (
+              <p className="hint">No protocol transactions yet — deploy with `just deploy-preprod`.</p>
+            )}
+            {(vault?.liveTxs ?? []).map((t: any) => (
+              <a className="txrow" key={t.txHash} href={t.cardanoscan} target="_blank" rel="noreferrer">
+                <span className="txlabel">{t.label}</span>
+                <span className="mono grow">{t.txHash.slice(0, 20)}…</span>
+                {t.blockHeight ? <span className="mono dim">#{t.blockHeight.toLocaleString()}</span> : null}
+                {t.blockTime ? (
+                  <span className="mono dim">{new Date(t.blockTime * 1000).toLocaleString()}</span>
+                ) : null}
+                <span className="mono scan">↗</span>
+              </a>
+            ))}
+          </div>
         </Section>
 
         <Section title="Plutus V3 Red-Team Attack Simulator" id="redteam">
@@ -256,6 +349,12 @@ export function App() {
           )}
         </Section>
       </main>
+      <footer className="footer">
+        <span>⬡ AegisVault · Daniel Grace — Creative Grace · Cardano DevX Hackathon</span>
+        <a href="https://hackathon.creativegrace.tech" target="_blank" rel="noreferrer">
+          hackathon.creativegrace.tech ↗
+        </a>
+      </footer>
     </div>
   );
 }

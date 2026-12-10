@@ -175,16 +175,34 @@ function spendersOf(d: Data): Map<string, Data> {
   return out;
 }
 
+/** Retry transient provider failures (Demeter replicas lag behind each other). */
+async function withRetry<T>(fn: () => Promise<T>, tries = 4, delayMs = 5_000): Promise<T> {
+  let last: unknown;
+  for (let i = 0; i < tries; i++) {
+    try {
+      return await fn();
+    } catch (err) {
+      last = err;
+      if (i < tries - 1) await sleep(delayMs * (i + 1));
+    }
+  }
+  throw last;
+}
+
+/** Wait until the tx's outputs are visible, then return them (avoids a racy re-fetch). */
 async function waitForTx(
   provider: ChainProvider,
   txHash: string,
   timeoutMs = 600_000,
-): Promise<void> {
+): Promise<UTxO[]> {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     try {
       const outs = await provider.fetchUTxOs(txHash);
-      if (outs.length > 0) return;
+      if (outs.length > 0) {
+        await sleep(8_000); // let replicas/index settle before dependent txs
+        return outs;
+      }
     } catch {
       // not indexed yet
     }
@@ -193,12 +211,7 @@ async function waitForTx(
   throw new Error(`tx ${txHash} not on-chain within ${timeoutMs}ms`);
 }
 
-async function scriptOutputOf(
-  provider: ChainProvider,
-  txHash: string,
-  scriptAddress: string,
-): Promise<UTxO> {
-  const outs = await provider.fetchUTxOs(txHash);
+function scriptOutputOf(outs: UTxO[], txHash: string, scriptAddress: string): UTxO {
   const found = outs.find((u) => u.output.address === scriptAddress);
   if (!found) throw new Error(`no script output at ${scriptAddress} in ${txHash}`);
   return found;
@@ -237,11 +250,9 @@ function fetchCostModels(provider: ChainProvider): Promise<[number[], number[], 
   return costModels;
 }
 
-/** Prefer the provider's own tx evaluation; fall back to offline Scalus. */
+/** Offline Scalus evaluation: resolves inputs through the same index waitForTx
+ *  already confirmed, so it never races a lagging evaluateTx backend. */
 async function evaluatorFor(provider: ChainProvider): Promise<IEvaluator> {
-  if (typeof (provider as unknown as { evaluateTx?: unknown }).evaluateTx === "function") {
-    return provider as unknown as IEvaluator;
-  }
   return new OfflineEvaluatorScalus(
     provider as unknown as IFetcher,
     "testnet",
@@ -273,12 +284,7 @@ async function main() {
   }
 
   const provider = createProvider(env.provider);
-  const providerLabel =
-    env.provider.kind === "blockfrost"
-      ? env.provider.url.includes("demeter.run")
-        ? "demeter"
-        : "blockfrost"
-      : env.provider.kind;
+  const providerLabel = env.provider.kind;
 
   console.log(`⬡ AegisVault deploy → ${env.network} via ${providerLabel}${DRY_RUN ? " (DRY RUN)" : ""}`);
 
@@ -312,43 +318,44 @@ async function main() {
     } as ConstructorParameters<typeof TxBuilder>[0]);
 
   const buildWith = async (payer: Account, parts: PartsInput, spendUtxos?: UTxO[]) => {
-    const { tx } = await (await builder()).build(parts, {
-      payer: { changeAddress: payer.address, utxos: spendUtxos ?? (await payer.wallet.getUtxos()) },
-    });
+    const payerUtxos = spendUtxos ?? (await payer.wallet.getUtxos());
+    const { tx } = await withRetry(() =>
+      builder().then((b) =>
+        b.build(parts, {
+          payer: { changeAddress: payer.address, utxos: payerUtxos },
+        }),
+      ),
+    );
     return tx;
   };
 
   const submitMulti = async (primary: Account, coSigners: Account[], tx: string) => {
     let signed = await primary.wallet.signTx(tx, true);
     for (const c of coSigners) signed = await c.wallet.signTx(signed, true);
-    return primary.wallet.submitTx(signed);
+    return withRetry(() => primary.wallet.submitTx(signed));
   };
 
   if (DRY_RUN) {
-    if (utxos.length < 3) {
-      console.log("  ⚠ fewer than 3 admin UTxOs — deploy will fan out seed UTxOs first");
-    }
-    console.log("  all script addresses are parameterized by the first 3 admin UTxOs at run time");
+    console.log("  all script addresses are parameterized by 3 dedicated seed UTxOs created at run time");
     console.log("✓ dry run ok — env valid, provider reachable, wallets derived");
     return;
   }
 
   // -------------------------------------------------- 0. seed fan-out
-  // Three one-shot seeds are spent by the three launches; a fresh faucet
-  // wallet typically holds a single UTxO, so split when needed.
-  if (utxos.length < 3) {
-    const needed = 3 - utxos.length;
-    console.log(`▸ fan-out: creating ${needed} extra seed UTxOs`);
-    const fanTx = await buildWith(admin, Array.from({ length: needed }, (_, i) =>
-      output({ label: `seed_${i}`, address: admin.address, value: { lovelace: 20_000_000n } }),
-    ));
-    const fanHash = await admin.wallet.submitTx(await admin.wallet.signTx(fanTx, true));
-    await waitForTx(provider, fanHash);
-  }
-  const seeds = (await admin.wallet.getUtxos());
-  const settingsSeed = seeds[0];
-  const policySeed = seeds[1];
-  const walletSeed = seeds[2];
+  // Three dedicated 5 tADA one-shot seeds drive the three launches. They MUST
+  // be small: the script-store txs exclude the wallet seed, so a big seed
+  // would lock most of the balance out of the store transactions.
+  console.log("▸ 0/9 fan-out: creating 3 dedicated seed UTxOs");
+  const fanTx = await buildWith(admin, [0, 1, 2].map((i) =>
+    output({ label: `seed_${i}`, address: admin.address, value: { lovelace: 5_000_000n } }),
+  ));
+  const fanHash = await admin.wallet.submitTx(await admin.wallet.signTx(fanTx, true));
+  const fanOuts = await waitForTx(provider, fanHash);
+  const seeds = fanOuts
+    .filter((u) => u.output.address === admin.address && lovelaceOf(u) === 5_000_000n)
+    .sort((a, b) => a.input.outputIndex - b.input.outputIndex);
+  if (seeds.length < 3) throw new Error(`seed fan-out produced ${seeds.length} outputs, expected 3`);
+  const [settingsSeed, policySeed, walletSeed] = seeds;
 
   const proofTxs: Record<string, string | string[]> = {};
   const auditEntries: { seq: number; intentLabel: string; intentHashHex: string; outflowLovelace: string; txHash: string; tipHash: string }[] = [];
@@ -374,12 +381,12 @@ async function main() {
       nextApply: null,
     },
     applyAuth: { kind: "key", hash: admin.keyHash },
+    minUtxoLovelace: 4_000_000n,
   }));
   const cfgHash = await submitMulti(admin, [], cfgLaunchTx);
   proofTxs.launchConfig = cfgHash;
   console.log(`  ✓ ${cfgHash}`);
-  await waitForTx(provider, cfgHash);
-  const cfgUtxo = await scriptOutputOf(provider, cfgHash, walletConfigAddr);
+  const cfgUtxo = scriptOutputOf(await waitForTx(provider, cfgHash), cfgHash, walletConfigAddr);
 
   // -------------------------------------------------- 2. aegis_policy_settings
   console.log("▸ 2/9 launching aegis_policy_settings");
@@ -398,12 +405,12 @@ async function main() {
     seedUtxo: policySeed,
     datum: { current: aegisPolicyToData(POLICY), next: null, nextApply: null },
     applyAuth: { kind: "key", hash: admin.keyHash },
+    minUtxoLovelace: 4_000_000n,
   }));
   const polHash = await submitMulti(admin, [], polLaunchTx);
   proofTxs.launchPolicy = polHash;
   console.log(`  ✓ ${polHash}`);
-  await waitForTx(provider, polHash);
-  let policyUtxo = await scriptOutputOf(provider, polHash, policyAddr);
+  let policyUtxo = scriptOutputOf(await waitForTx(provider, polHash), polHash, policyAddr);
 
   // -------------------------------------------------- 3. spenders + ref store
   console.log("▸ 3/9 deploying 4 spender reference scripts (CIP-33)");
@@ -448,8 +455,7 @@ async function main() {
     const storeHash = await submitMulti(admin, [], storeTx);
     storeHashes.push(storeHash);
     console.log(`  ✓ store ${group.join("+")}: ${storeHash}`);
-    await waitForTx(provider, storeHash);
-    const refs = (await provider.fetchUTxOs(storeHash))
+    const refs = (await waitForTx(provider, storeHash))
       .filter((u) => u.output.scriptRef)
       .sort((a, b) => a.input.outputIndex - b.input.outputIndex);
     group.forEach((k, i) => { scriptStore[k] = refs[i]; });
@@ -490,8 +496,7 @@ async function main() {
   const mintHash = await submitMulti(admin, [], mintTx);
   proofTxs.mintVault = mintHash;
   console.log(`  ✓ ${mintHash}`);
-  await waitForTx(provider, mintHash);
-  let walletUtxo = await scriptOutputOf(provider, mintHash, walletAddr);
+  let walletUtxo = scriptOutputOf(await waitForTx(provider, mintHash), mintHash, walletAddr);
 
   // -------------------------------------------------- 5. vesting lock + atomic claim
   console.log("▸ 5/9 locking 30 tADA vesting + atomic claim into vault");
@@ -508,8 +513,7 @@ async function main() {
   const lockHash = await submitMulti(admin, [], lockTx);
   proofTxs.lockVesting = lockHash;
   console.log(`  ✓ lock ${lockHash}`);
-  await waitForTx(provider, lockHash);
-  const vestingUtxo = await scriptOutputOf(provider, lockHash, vestingScriptAddress(NETWORK_ID));
+  const vestingUtxo = scriptOutputOf(await waitForTx(provider, lockHash), lockHash, vestingScriptAddress(NETWORK_ID));
 
   const claimTx = await buildWith(admin, claimVestingIntoVaultParts({
     vestingUtxo,
@@ -522,8 +526,7 @@ async function main() {
   const claimHash = await submitMulti(admin, [agent], claimTx);
   proofTxs.atomicClaimIntoVault = claimHash;
   console.log(`  ✓ atomic claim ${claimHash}`);
-  await waitForTx(provider, claimHash);
-  walletUtxo = await scriptOutputOf(provider, claimHash, walletAddr);
+  walletUtxo = scriptOutputOf(await waitForTx(provider, claimHash), claimHash, walletAddr);
 
   // -------------------------------------------------- spend helper
   let auditState = GENESIS;
@@ -558,7 +561,7 @@ async function main() {
   };
 
   const advance = async (txHash: string) => {
-    walletUtxo = await scriptOutputOf(provider, txHash, walletAddr);
+    walletUtxo = scriptOutputOf(await waitForTx(provider, txHash), txHash, walletAddr);
     const spenders = spendersOf(utxoDatum(walletUtxo));
     auditState = auditStateFromData(spenders.get(hashes.audit)!);
     const ps = spenders.get(hashes.periodLimit) as unknown as { fields: [bigint, bigint] };
@@ -610,8 +613,7 @@ async function main() {
     const hash = await submitMulti(admin, [guardian], tx);
     proofTxs.emergencyPause = hash;
     console.log(`  ✓ ${hash}`);
-    await waitForTx(provider, hash);
-    policyUtxo = await scriptOutputOf(provider, hash, policyAddr);
+    policyUtxo = scriptOutputOf(await waitForTx(provider, hash), hash, policyAddr);
   }
 
   // -------------------------------------------------- 9. propose unpause

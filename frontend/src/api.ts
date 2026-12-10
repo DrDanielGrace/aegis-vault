@@ -1,5 +1,8 @@
 /** Thin typed client for the Command Center API. */
 
+/** Mounted under /devX on hackathon.creativegrace.tech, / locally. */
+export const API_BASE = window.location.pathname.startsWith("/devX") ? "/devX" : "";
+
 export interface ProviderSel {
   kind: "demeter" | "blockfrost" | "koios" | "";
   key: string;
@@ -16,7 +19,7 @@ function headers(sel?: ProviderSel): Record<string, string> {
 }
 
 export async function apiGet<T>(path: string, sel?: ProviderSel): Promise<T> {
-  const r = await fetch(path, { headers: headers(sel) });
+  const r = await fetch(`${API_BASE}${path}`, { headers: headers(sel) });
   return (await r.json()) as T;
 }
 
@@ -25,7 +28,7 @@ export async function apiPost<T>(
   body: unknown,
   sel?: ProviderSel,
 ): Promise<T> {
-  const r = await fetch(path, {
+  const r = await fetch(`${API_BASE}${path}`, {
     method: "POST",
     headers: { "content-type": "application/json", ...headers(sel) },
     body: JSON.stringify(body),

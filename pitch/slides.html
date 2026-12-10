@@ -1,0 +1,223 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Schibsted+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* AegisVault Pitch — Creative Grace "Midnight Flight Deck" v1.0 */
+@page { size: 297mm 167mm; margin: 0; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg:#11151D; --bg-deep:#090C13; --surface:#1A202B; --surface-subtle:#202736;
+  --border:rgba(255,255,255,0.08); --border-strong:rgba(255,255,255,0.16);
+  --text:#F4F1EB; --text2:#CFD7E7; --muted:#9BA7BE;
+  --accent:#93ADFF; --cobalt1:#4168D6; --cobalt2:#29469B;
+  --gold:#FFD466; --ok:#34D399; --warn:#FFD092; --danger:#F0958A;
+}
+body { font-family:"Schibsted Grotesk","Segoe UI",sans-serif; background:var(--bg); }
+.slide {
+  width:297mm; height:167mm; padding:14mm 16mm 11mm; page-break-after:always;
+  position:relative; overflow:hidden; color:var(--text);
+  background:
+    radial-gradient(900px 420px at 82% -8%, rgba(147,173,255,0.13), transparent 62%),
+    radial-gradient(760px 380px at 8% -10%, rgba(255,212,102,0.13), transparent 60%),
+    var(--bg);
+}
+.mono { font-family:"JetBrains Mono",ui-monospace,Menlo,monospace; }
+.eyebrow { font-family:"JetBrains Mono",monospace; font-size:11px; font-weight:600; letter-spacing:.14em; text-transform:uppercase; color:var(--gold); margin-bottom:6mm; }
+h1 { font-family:"Bricolage Grotesque","Segoe UI",sans-serif; font-weight:800; font-size:44pt; line-height:1.05; margin-bottom:5mm; }
+h1 .a { color:var(--accent); }
+.sub { font-size:14pt; color:var(--text2); line-height:1.45; }
+.foot { position:absolute; bottom:8mm; left:16mm; right:16mm; display:flex; justify-content:space-between; font-family:"JetBrains Mono",monospace; font-size:9px; color:var(--muted); }
+.card { background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:7mm 8mm; box-shadow:0 14px 34px rgba(0,0,0,0.28); }
+.grid2 { display:grid; grid-template-columns:1fr 1fr; gap:8mm; }
+.grid3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:7mm; }
+h2 { font-family:"Bricolage Grotesque",sans-serif; font-weight:800; font-size:26pt; margin-bottom:6mm; }
+h2 .a { color:var(--accent); }
+h3 { font-family:"JetBrains Mono",monospace; font-size:11px; letter-spacing:.12em; text-transform:uppercase; color:var(--accent); margin-bottom:4mm; }
+li { font-size:12.5pt; color:var(--text2); margin-bottom:3.2mm; line-height:1.4; }
+ul { list-style:none; }
+li::before { content:"▸ "; color:var(--cobalt1); font-weight:700; }
+li.ok::before { content:"✓ "; color:var(--ok); }
+li.gold::before { content:"◆ "; color:var(--gold); }
+.kpi { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:5mm 6mm; }
+.kpi .k { font-family:"JetBrains Mono",monospace; font-size:9px; letter-spacing:.12em; text-transform:uppercase; color:var(--muted); }
+.kpi .v { font-family:"Bricolage Grotesque",sans-serif; font-weight:800; font-size:20pt; margin-top:2mm; }
+.kpi .v.gold { color:var(--gold); } .kpi .v.ok { color:var(--ok); } .kpi .v.ac { color:var(--accent); }
+table { width:100%; border-collapse:collapse; font-size:10pt; }
+td,th { padding:2.2mm 3mm; border-bottom:1px solid var(--border); text-align:left; }
+th { font-family:"JetBrains Mono",monospace; font-size:8.5px; letter-spacing:.1em; text-transform:uppercase; color:var(--muted); font-weight:600; }
+td.mono, .mono td { font-family:"JetBrains Mono",monospace; font-size:8.5pt; color:var(--accent); }
+td .lbl { color:var(--text); }
+.tag { display:inline-block; font-family:"JetBrains Mono",monospace; font-size:9px; font-weight:600; padding:2mm 4mm; border-radius:99px; border:1px solid rgba(52,211,153,0.38); background:rgba(52,211,153,0.14); color:var(--ok); letter-spacing:.08em; }
+.tag.g { border-color:rgba(255,212,102,0.38); background:rgba(255,212,102,0.13); color:var(--gold); }
+.tag.b { border-color:rgba(147,173,255,0.38); background:rgba(147,173,255,0.13); color:var(--accent); }
+.pill { font-family:"JetBrains Mono",monospace; font-size:10px; color:var(--muted); border:1px solid var(--border); border-radius:99px; padding:2.5mm 5mm; display:inline-block; }
+.dot { display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--ok); margin-right:2mm; }
+.tier { border-top:3px solid var(--cobalt1); }
+.tier.gold { border-top-color:var(--gold); }
+.price { font-family:"Bricolage Grotesque",sans-serif; font-weight:800; font-size:22pt; color:var(--text); margin:2mm 0 3mm; }
+.price small { font-size:10pt; color:var(--muted); font-weight:500; }
+.line { height:1px; background:var(--border); margin:5mm 0; }
+.big { font-size:15pt; line-height:1.5; color:var(--text2); }
+.num { color:var(--gold); font-weight:700; }
+</style></head><body>
+
+<!-- 1 TITLE -->
+<section class="slide" style="display:flex;flex-direction:column;justify-content:center;">
+  <div class="eyebrow">Creative Grace Studios · Cardano DevX Hackathon</div>
+  <h1>Aegis<span class="a">Vault</span></h1>
+  <p class="sub" style="max-width:220mm">
+    On-chain guardrail smart wallet &amp; treasury for <b>autonomous AI agents</b> on Cardano.<br>
+    Plutus V3 policies that let machines transact — while making theft mathematically impossible.
+  </p>
+  <div style="margin-top:10mm;display:flex;gap:4mm;">
+    <span class="tag">⬡ LIVE ON CARDANO PREPROD</span>
+    <span class="tag b">PLUTUS V3 · CONTRACTSLIBRARY v0.2.0</span>
+    <span class="tag g">538 SECURITY CHECKS</span>
+  </div>
+  <div class="foot"><span>⬡ aegis-vault · hackathon.creativegrace.tech/devX</span><span>Daniel Grace — Creative Grace · 1/8</span></div>
+</section>
+
+<!-- 2 PROBLEM -->
+<section class="slide">
+  <div class="eyebrow">The Problem</div>
+  <h2>Autonomous agents hold keys.<br><span class="a">Keys get stolen.</span></h2>
+  <div class="grid2">
+    <div class="card">
+      <h3>The threat surface</h3>
+      <ul>
+        <li>AI trading agents, DAO ops bots and x402 machine-commerce wallets must transact <b>unattended</b>.</li>
+        <li>A raw signing key means one <b>prompt injection</b>, leaked mnemonic or compromised host drains the entire treasury.</li>
+        <li>Cardano treasuries manage <b>$100M+ in ADA</b> — increasingly delegated to software.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Why existing answers fail</h3>
+      <ul>
+        <li><b>Multisigs</b> — human quorum on every payment: too slow for autonomous micropayments.</li>
+        <li><b>Off-chain policy engines</b> — enforce nothing; they simply don't sign. A bypassed relayer = a bypassed policy.</li>
+        <li><b>EVM-style guards</b> — no deterministic pre-flight validation; fees &amp; outcomes are probabilistic.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="foot"><span>⬡ aegis-vault</span><span>2/8</span></div>
+</section>
+
+<!-- 3 SOLUTION -->
+<section class="slide">
+  <div class="eyebrow">The Solution</div>
+  <h2>Guardrails enforced <span class="a">by the ledger itself</span></h2>
+  <p class="sub" style="margin-bottom:6mm">Composable Plutus V3 policies built on <span class="mono" style="color:var(--accent)">ContractsLibrary v0.2.0</span> — the chain rejects bad spends before they exist.</p>
+  <div class="grid3">
+    <div class="card"><h3>Circuit Breaker</h3><ul><li class="ok">Guardian <b>EmergencyPause</b> with <b>zero delay</b></li><li class="ok">Timelocked unpause proposals</li></ul></div>
+    <div class="card"><h3>Net-Outflow Allowlist</h3><ul><li class="ok">Confirmation-of-payee on <b>net</b> treasury outflow</li><li class="ok">Self-returning change can't mask a siphon</li></ul></div>
+    <div class="card"><h3>Tiered Escalation</h3><ul><li class="ok">Autonomous ≤ 10 ₳</li><li class="ok">Guardian-signed above</li></ul></div>
+    <div class="card"><h3>Spending Caps</h3><ul><li class="ok">20 ₳ / hour rolling window</li><li class="ok">50 ₳ lifetime, fee-capped</li></ul></div>
+    <div class="card"><h3>Audit Trail</h3><ul><li class="ok">On-chain <b>Blake2b-256 hash chain</b></li><li class="ok">32-byte intent commitment per spend</li></ul></div>
+    <div class="card"><h3>CIP-33 Ref Scripts</h3><ul><li class="ok">Reference-script architecture</li><li class="ok">Low recurring execution cost</li></ul></div>
+  </div>
+  <div class="foot"><span>⬡ aegis-vault · smart_wallet + settings + linear_vesting + 3 custom validators</span><span>3/8</span></div>
+</section>
+
+<!-- 4 LIVE PROOF -->
+<section class="slide">
+  <div class="eyebrow">Live Proof · Cardano Preprod</div>
+  <h2>Deployed. Verified. <span class="a">Attack-tested.</span></h2>
+  <div class="card" style="padding:5mm 8mm">
+    <table>
+      <tr><th>Protocol Component</th><th>Live Preprod Identifier</th></tr>
+
+      <tr><td class="lbl">Smart Wallet (vault)</td><td class="mono">addr_test1wp4st4kc47tfy7kft68awzvjq8shk54x0efm4a0xx9tq4wsunrtsz</td></tr>
+      <tr><td class="lbl">Aegis Policy Settings (NFT <span class="mono">1cd4d739</span>…)</td><td class="mono">addr_test1wqwdf4eexffey43fnud58zwjqnkxhurtax489vrkf4w9hgs0ta4hs</td></tr>
+      <tr><td class="lbl">Guard / Audit / PeriodLimit / FeeCap spenders</td><td class="mono">CIP-33 refs e76b7ced#0/#1 · 6ba760ab#0/#1</td></tr>
+      <tr><td class="lbl">Autonomous 4 ₳ agent spend → x402-verified</td><td class="mono">08fde3247343ef8c…9502f9</td></tr>
+      <tr><td class="lbl">Escalated 12 ₳ guardian spend</td><td class="mono">b84e30c8372a8041…8c8e15</td></tr>
+      <tr><td class="lbl">0-delay EmergencyPause + timelocked unpause</td><td class="mono">92afc01105629aff… / 9215fa10659639ab…</td></tr>
+    </table>
+  </div>
+  <div class="grid3" style="margin-top:6mm">
+    <div class="kpi"><div class="k">Aiken security checks</div><div class="v ok">538 / 538</div></div>
+    <div class="kpi"><div class="k">Red-team Plutus V3 evals</div><div class="v ac">7 / 7</div></div>
+    <div class="kpi"><div class="k">x402 verified payment</div><div class="v gold">HTTP 402 → 200</div></div>
+  </div>
+  <div class="foot"><span>⬡ all proofs live on preprod.cardanoscan.io</span><span>4/8</span></div>
+</section>
+
+<!-- 5 MARKET -->
+<section class="slide">
+  <div class="eyebrow">Market Opportunity</div>
+  <h2>The agent economy needs <span class="a">custody rails</span></h2>
+  <div class="grid3">
+    <div class="card"><h3>DAO &amp; Catalyst treasuries</h3><ul><li><b>$100M+ ADA</b> under programmatic management</li><li>Spending mandates enforced on-chain, not by trust</li></ul></div>
+    <div class="card"><h3>AI trading &amp; MM desks</h3><ul><li>Autonomous rebalancing with hard caps</li><li>Circuit breaker beats a leaked key</li></ul></div>
+    <div class="card"><h3>x402 agentic commerce</h3><ul><li>Machine-to-machine HTTP 402 payments</li><li>EU AI Act-grade cryptographic audit trails</li></ul></div>
+  </div>
+  <div class="card" style="margin-top:7mm">
+    <p class="big">Every autonomous agent that touches value needs a <span class="num">vault between the model and the money</span>. AegisVault is the first agent-custody standard built natively for Cardano's eUTxO model — where deterministic validation makes guardrails <i>provable</i>, not hopeful.</p>
+  </div>
+  <div class="foot"><span>⬡ aegis-vault</span><span>5/8</span></div>
+</section>
+
+<!-- 6 BUSINESS MODEL -->
+<section class="slide">
+  <div class="eyebrow">Business Model &amp; Unit Economics</div>
+  <h2>Open core → <span class="a">managed custody SaaS</span></h2>
+  <div class="grid3">
+    <div class="card tier"><h3>Open Source</h3><div class="price">$0</div><ul><li>Plutus V3 core validators</li><li>CIP-33 ref architecture</li><li class="gold">Trust &amp; ecosystem adoption</li></ul></div>
+    <div class="card tier"><h3>Pro SaaS</h3><div class="price">$199<small>/mo · treasury</small></div><ul><li>Managed Guardian monitoring</li><li>Policy analytics + x402 SDK</li><li>Compliance audit export</li></ul></div>
+    <div class="card tier gold"><h3>Enterprise / DAO</h3><div class="price">$1,500<small>/mo</small></div><ul><li>Custom withdraw-0 modules</li><li>SLA relayer + fleet dashboard</li><li>HW-wallet Guardian escalation</li></ul></div>
+  </div>
+  <div class="grid3" style="margin-top:6mm">
+    <div class="kpi"><div class="k">Lean infra cost</div><div class="v">$1.5K<small style="font-size:10pt;color:var(--muted)">/mo</small></div></div>
+    <div class="kpi"><div class="k">Break-even</div><div class="v ok">8 Pro · or 2 Ent</div></div>
+    <div class="kpi"><div class="k">Year-1 target ARR</div><div class="v gold">$280K+</div></div>
+  </div>
+  <p class="sub" style="margin-top:5mm;font-size:11pt">+ optional <b>5 bps</b> protocol execution fee on relayer-assisted agent settlements · ~85% gross margin (40 Pro + 10 Enterprise + relay volume).</p>
+  <div class="foot"><span>⬡ aegis-vault · path to profitability</span><span>6/8</span></div>
+</section>
+
+<!-- 7 WHY CARDANO -->
+<section class="slide">
+  <div class="eyebrow">Why Cardano · Why AegisVault Wins</div>
+  <h2>Determinism is the <span class="a">moat</span></h2>
+  <div class="grid2">
+    <div class="card"><h3>Why Cardano</h3><ul>
+      <li><b>eUTxO determinism</b> — exact fee &amp; validation outcome known <i>before</i> submission; an agent can prove a spend is legal without trying it.</li>
+      <li><b>ContractsLibrary withdraw-0 composability</b> — policies attach via stake credentials: zero-conflict atomic vesting→vault transactions.</li>
+      <li><b>CIP-33 reference scripts</b> — low ongoing transaction cost for recurring agent settlements.</li>
+    </ul></div>
+    <div class="card"><h3>Why AegisVault</h3><ul>
+      <li><b>First mover</b> — the agent-custody standard on Cardano; no comparable guardrail wallet ships today.</li>
+      <li><b>Enforced, not advised</b> — net-outflow accounting defeats change-siphon tricks that fool naive allowlists.</li>
+      <li><b>Proven live</b> — deployed, attacked and verified on Preprod with real Plutus V3 evaluation, not slides.</li>
+    </ul></div>
+  </div>
+  <div class="foot"><span>⬡ aegis-vault</span><span>7/8</span></div>
+</section>
+
+<!-- 8 ROADMAP -->
+<section class="slide">
+  <div class="eyebrow">Mainnet Roadmap · 90 Days</div>
+  <h2>From Preprod proof to <span class="a">production custody</span></h2>
+  <div class="grid2">
+    <div class="card"><h3>Days 0–45 · Harden</h3><ul>
+      <li class="ok">Security audit with <b>AlwaysTrue</b></li>
+      <li class="ok">Lace / Eternl / hardware-wallet Guardian UX</li>
+      <li class="ok">MCP · LangGraph · OpenClaw TypeScript SDK</li>
+    </ul></div>
+    <div class="card"><h3>Days 45–90 · Ship</h3><ul>
+      <li class="gold">Cardano Foundation $5K mainnet delivery milestone</li>
+      <li class="gold">First <b>10 Catalyst / DAO pilot treasuries</b></li>
+      <li class="gold">x402 relayer GA + 5 bps execution fee live</li>
+    </ul></div>
+  </div>
+  <div class="card" style="margin-top:7mm;text-align:center">
+    <div class="eyebrow" style="margin-bottom:2mm">AegisVault</div>
+    <p class="big"><span class="num">Machines will hold the money.</span> We're building the vault they can't break.</p>
+    <p class="mono" style="margin-top:4mm;font-size:10pt;color:var(--accent)">hackathon.creativegrace.tech/devX · github · cardano-preprod</p>
+  </div>
+  <div class="foot"><span>⬡ aegis-vault · Daniel Grace — Creative Grace</span><span>8/8</span></div>
+</section>
+
+</body></html>
