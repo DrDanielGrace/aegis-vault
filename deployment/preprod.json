@@ -1,0 +1,63 @@
+{
+  "network": "preprod",
+  "deployedAt": null,
+  "actors": {
+    "admin": "",
+    "agent": "",
+    "guardian": "",
+    "vendor": "",
+    "vendorAddress": ""
+  },
+  "config": {
+    "escalationThreshold": 10000000,
+    "periodIntervalMs": 3600000,
+    "periodCap": 20000000,
+    "lifetimeCap": 50000000,
+    "feeCap": 5000000
+  },
+  "walletConfigSettings": {
+    "policyId": "",
+    "address": "",
+    "seedUtxo": "",
+    "launchTxHash": ""
+  },
+  "aegisPolicySettings": {
+    "policyId": "",
+    "address": "",
+    "seedUtxo": "",
+    "launchTxHash": "",
+    "policy": null
+  },
+  "smartWallet": {
+    "policyId": "",
+    "address": "",
+    "seedUtxo": "",
+    "mintTxHash": ""
+  },
+  "linearVesting": {
+    "scriptHash": "",
+    "address": "",
+    "lockTxHash": "",
+    "atomicClaimTxHash": "",
+    "datum": null
+  },
+  "spenders": {
+    "guard": { "scriptHash": "", "stakeAddress": "", "referenceScriptUtxo": "" },
+    "audit": { "scriptHash": "", "stakeAddress": "", "referenceScriptUtxo": "" },
+    "periodLimit": { "scriptHash": "", "stakeAddress": "", "referenceScriptUtxo": "" },
+    "feeCap": { "scriptHash": "", "stakeAddress": "", "referenceScriptUtxo": "" }
+  },
+  "proofTxs": {
+    "launchConfig": "",
+    "launchPolicy": "",
+    "deployRefScripts": [],
+    "mintVault": "",
+    "lockVesting": "",
+    "atomicClaimIntoVault": "",
+    "autonomousAgentSpend": "",
+    "escalatedGuardianSpend": "",
+    "emergencyPause": "",
+    "proposeUnpause": ""
+  },
+  "auditEntries": []
+}

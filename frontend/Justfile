@@ -1,0 +1,41 @@
+# Frontend component (AegisVault Preprod Command Center)
+# Part of aegis-vault
+#
+# This component lives at frontend/, so the project root is one level up (../).
+#
+# A standalone Vite + React UI plus a lean Node/TypeScript API server. The
+# server executes the REAL compiled Plutus V3 scripts from
+# ../blueprint/plutus.json via the off-chain SDK's built `dist/` library —
+# both are contract artifacts; this component builds them first when absent.
+
+default:
+    @just --list
+
+# Install dependencies.
+install:
+    @cd .. && [ -d off-chain/dist ] || just -f off-chain/Justfile build
+    @npm install --no-audit --no-fund
+
+# Build the UI bundle (needs the off-chain SDK dist for the server's types).
+build: install
+    @npm run --silent build
+
+# Run the vitest suite (real Plutus V3 red-team scenarios + x402 challenge).
+test: install
+    @npm run --silent test
+
+clean:
+    rm -rf dist node_modules
+    @echo '✓ Frontend artifacts cleaned'
+
+# Launch the Command Center on http://localhost:4173 (builds what is missing).
+frontend: build
+    @echo ''
+    @echo '  ╭──────────────────────────────────────────────────╮'
+    @echo '  │   AegisVault · Preprod Command Center            │'
+    @echo '  │   http://localhost:4173                          │'
+    @echo '  │   Provider: DEMETER_API_KEY → Demeter (default), │'
+    @echo '  │   Blockfrost / Koios fallbacks, in-UI switcher.  │'
+    @echo '  ╰──────────────────────────────────────────────────╯'
+    @echo ''
+    npm run --silent start

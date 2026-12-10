@@ -1,0 +1,225 @@
+/**
+ * Live Preprod vault inspector: reads the deployed AegisVault UTxOs through
+ * the configured Demeter/Blockfrost/Koios provider, decodes inline datums,
+ * and verifies the audit hash-chain against deployment/preprod.json.
+ */
+import { readFileSync, existsSync } from "node:fs";
+import { resolve } from "node:path";
+import {
+  type Data,
+  type UTxO,
+  deserializeDatum,
+} from "@meshsdk/core";
+import {
+  aegisPolicyFromData,
+  auditStateFromData,
+  replayAuditChain,
+  type AuditState,
+} from "aegis-vault-off-chain";
+import type { ProviderConfig } from "./env.js";
+
+const DEPLOYMENT_PATH = resolve("../deployment/preprod.json");
+
+export interface Deployment {
+  network: string;
+  deployedAt: string | null;
+  config: Record<string, number>;
+  walletConfigSettings: {
+    policyId: string; address: string; seedUtxo: string; launchTxHash: string;
+  };
+  aegisPolicySettings: {
+    policyId: string; address: string; seedUtxo: string; launchTxHash: string;
+    policy: unknown;
+  };
+  smartWallet: {
+    policyId: string; address: string; seedUtxo: string; mintTxHash: string;
+  };
+  linearVesting: {
+    scriptHash: string; address: string; lockTxHash: string;
+    atomicClaimTxHash: string; datum: VestingDatumJson | null;
+  };
+  spenders: Record<string, { scriptHash: string; stakeAddress: string; referenceScriptUtxo: string }>;
+  proofTxs: Record<string, string | string[]>;
+  auditEntries: {
+    seq: number; intentLabel?: string; intentHashHex: string;
+    outflowLovelace: string; txHash?: string; tipHash?: string;
+  }[];
+}
+
+interface VestingDatumJson {
+  beneficiary: { kind: string; hash: string };
+  locker: { kind: string; hash: string };
+  vesting: { policyId: string; assetName: string; total: string }[];
+  startTime: number;
+  endTime: number;
+  recoveryTime: number;
+}
+
+export function loadDeployment(): Deployment | null {
+  if (!existsSync(DEPLOYMENT_PATH)) return null;
+  try {
+    const d = JSON.parse(readFileSync(DEPLOYMENT_PATH, "utf-8")) as Deployment;
+    return d.deployedAt ? d : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Cardano PlutusData JSON form produced by `deserializeDatum`. */
+type Pd =
+  | { int: bigint }
+  | { bytes: string }
+  | { list: Pd[] }
+  | { map: { k: Pd; v: Pd }[] }
+  | { constructor: bigint; fields: Pd[] };
+
+function pdToData(pd: Pd): Data {
+  if ("int" in pd) return pd.int;
+  if ("bytes" in pd) return pd.bytes;
+  if ("list" in pd) return pd.list.map(pdToData);
+  if ("map" in pd) {
+    return new Map(pd.map.map((e) => [pdToData(e.k), pdToData(e.v)])) as unknown as Data;
+  }
+  return {
+    alternative: Number(pd.constructor),
+    fields: pd.fields.map(pdToData),
+  } as Data;
+}
+
+function utxoDatum(u: UTxO): Data {
+  const hex = u.output.plutusData;
+  if (!hex) throw new Error("utxo has no inline datum");
+  return pdToData(deserializeDatum(hex) as unknown as Pd);
+}
+
+const lovelaceOf = (u: UTxO): bigint =>
+  BigInt(u.output.amount.find((x) => x.unit === "lovelace")?.quantity ?? "0");
+
+const scan = (hash: string, net = "preprod") =>
+  `https://${net === "mainnet" ? "" : "preprod."}cardanoscan.io/transaction/${hash}`;
+const scanAddr = (addr: string, net = "preprod") =>
+  `https://${net === "mainnet" ? "" : "preprod."}cardanoscan.io/address/${addr}`;
+
+export async function vaultState(
+  cfg: ProviderConfig,
+): Promise<Record<string, unknown>> {
+  const deployment = loadDeployment();
+  if (!deployment) {
+    return {
+      deployed: false,
+      message:
+        "No Preprod deployment yet — run `just deploy-preprod` to deploy the vault, then refresh.",
+    };
+  }
+  if (!cfg.provider) {
+    return {
+      deployed: true,
+      provider: cfg.kind,
+      message:
+        "Deployment found but no provider key — set DEMETER_API_KEY (preferred), BLOCKFROST_API_KEY or KOIOS_API_KEY in frontend/.env, or use the in-UI provider drawer.",
+      deployment,
+    };
+  }
+  const provider = cfg.provider;
+  const fetchAt = async (address: string) =>
+    address ? provider.fetchAddressUTxOs(address) : [];
+
+  const [walletUtxos, policyUtxos, configUtxos, vestingUtxos] = await Promise.all([
+    fetchAt(deployment.smartWallet.address),
+    fetchAt(deployment.aegisPolicySettings.address),
+    fetchAt(deployment.walletConfigSettings.address),
+    fetchAt(deployment.linearVesting.address),
+  ]);
+
+  const walletUtxo = walletUtxos.find((u) =>
+    u.output.amount.some((a) => a.unit === deployment.smartWallet.policyId + "4145474953"),
+  ) ?? walletUtxos[0];
+  const policyUtxo = policyUtxos[0];
+  const configUtxo = configUtxos[0];
+  const vestingUtxo = vestingUtxos[0];
+
+  // Decode the wallet datum's spenders map → per-script state.
+  let auditState: AuditState | null = null;
+  let periodState: { period: number; accSpend: number } | null = null;
+  if (walletUtxo?.output.plutusData) {
+    const d = utxoDatum(walletUtxo) as { fields: Data[] };
+    const spenders = d.fields[0] as unknown as Map<unknown, Data>;
+    const auditHash = deployment.spenders.audit?.scriptHash;
+    const periodHash = deployment.spenders.periodLimit?.scriptHash;
+    for (const [k, v] of spenders.entries()) {
+      if (String(k) === auditHash) auditState = auditStateFromData(v);
+      if (String(k) === periodHash) {
+        const ps = v as unknown as { fields: [bigint, bigint] };
+        periodState = { period: Number(ps.fields[0]), accSpend: Number(ps.fields[1]) };
+      }
+    }
+  }
+
+  // Decode the live policy.
+  let policy: unknown = null;
+  if (policyUtxo?.output.plutusData) {
+    const d = utxoDatum(policyUtxo) as { fields: Data[] };
+    policy = aegisPolicyFromData(d.fields[0]);
+  }
+
+  // Audit chain verification against the deployment's recorded entries.
+  const entries = deployment.auditEntries.map((e) => ({
+    intentHashHex: e.intentHashHex,
+    outflowLovelace: BigInt(e.outflowLovelace),
+  }));
+  const genesis: AuditState = { seq: 0, tipHash: "", totalSpent: 0n, lastIntentHash: "" };
+  const replayed = replayAuditChain(genesis, entries);
+  const chainOk =
+    auditState != null &&
+    replayed.seq === auditState.seq &&
+    replayed.tipHash === auditState.tipHash &&
+    replayed.totalSpent === auditState.totalSpent;
+
+  // Vesting runway.
+  const vd = deployment.linearVesting.datum;
+  const now = Date.now();
+  let vesting: Record<string, unknown> | null = null;
+  if (vd) {
+    const totalLovelace = vd.vesting.find((a) => a.policyId === "")?.total ?? "0";
+    const span = Math.max(1, vd.endTime - vd.startTime);
+    const frac = Math.min(1, Math.max(0, (now - vd.startTime) / span));
+    const vested = (BigInt(totalLovelace) * BigInt(Math.floor(frac * 1e6))) / 1_000_000n;
+    vesting = {
+      totalLovelace,
+      vestedLovelace: vested.toString(),
+      lockedLovelace: (BigInt(totalLovelace) - vested).toString(),
+      fraction: frac,
+      startTime: vd.startTime,
+      endTime: vd.endTime,
+      liveUtxoLovelace: vestingUtxo ? lovelaceOf(vestingUtxo).toString() : null,
+    };
+  }
+
+  return {
+    deployed: true,
+    provider: cfg.kind,
+    network: cfg.network,
+    wallet: walletUtxo
+      ? {
+          address: deployment.smartWallet.address,
+          balanceLovelace: lovelaceOf(walletUtxo).toString(),
+          cardanoscan: scanAddr(deployment.smartWallet.address, cfg.network),
+        }
+      : null,
+    auditState,
+    periodState,
+    policy,
+    auditEntries: deployment.auditEntries,
+    auditChain: { entries: entries.length, replayed, onChain: auditState, verified: chainOk },
+    vesting,
+    configUtxo: configUtxo ? { txHash: configUtxo.input.txHash, cardanoscan: scan(configUtxo.input.txHash, cfg.network) } : null,
+    policyUtxo: policyUtxo ? { txHash: policyUtxo.input.txHash, cardanoscan: scan(policyUtxo.input.txHash, cfg.network) } : null,
+    proofTxs: Object.fromEntries(
+      Object.entries(deployment.proofTxs).map(([k, v]) => [
+        k,
+        Array.isArray(v) ? v.map((h) => scan(h, cfg.network)) : v ? scan(v, cfg.network) : null,
+      ]),
+    ),
+    spenders: deployment.spenders,
+  };
+}

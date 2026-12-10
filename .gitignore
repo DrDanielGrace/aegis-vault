@@ -29,3 +29,8 @@ off-chain/.env
 # OS
 .DS_Store
 Thumbs.db
+
+# Frontend Command Center
+frontend/.env
+frontend/.env.local
+frontend/dist/

@@ -1,0 +1,384 @@
+/**
+ * The Red-Team Attack Simulator: every scenario assembles a REAL Cardano
+ * transaction through the real Mesh v2 parts builders and executes the REAL
+ * compiled Plutus V3 validators via OfflineEvaluatorScalus. PASS = the script
+ * genuinely accepted; BLOCKED = the script genuinely failed evaluation.
+ */
+import {
+  type Action,
+  type PartEntry,
+  output,
+  serializeData,
+  spend,
+} from "@meshsdk/core";
+import {
+  settingsDatumToData,
+  spendingPeriodStateToData,
+  walletDatumToData,
+} from "@contracts-library/meshjs";
+import {
+  aegisPolicyToData,
+  aegisSpendParts,
+  computeAuditTipHex,
+  emergencyPauseParts,
+} from "aegis-vault-off-chain";
+import {
+  ADDRS,
+  KEYS,
+  PERIOD_INTERVAL_MS,
+  createWorld,
+  simTxBuilder,
+  simValidity,
+  type SimWorld,
+} from "./world.js";
+
+export interface ExUnitReport {
+  tag: string;
+  index: number;
+  mem: number;
+  cpu: number;
+}
+
+export interface RedTeamResult {
+  scenario: string;
+  title: string;
+  expected: "pass" | "blocked";
+  verdict: "PASS" | "BLOCKED ON-CHAIN" | "SETUP FAILURE";
+  verdictOk: boolean;
+  txBytes?: number;
+  exUnits?: ExUnitReport[];
+  phases?: { name: string; verdict: string; exUnits?: ExUnitReport[] }[];
+  enforcingScript?: string;
+  invariant: string;
+  error?: string;
+  ms: number;
+  audit?: { seq: number; tipHash: string; totalSpent: string };
+}
+
+export const SCENARIOS = [
+  "autonomous_spend",
+  "attack_unapproved_payee",
+  "attack_change_siphon",
+  "attack_escalation_bypass",
+  "escalated_with_guardian",
+  "attack_period_cap",
+  "attack_paused_breaker",
+] as const;
+export type ScenarioName = (typeof SCENARIOS)[number];
+
+const intent = (byte: number) => byte.toString(16).padStart(2, "0").repeat(32);
+
+const spendParts = (
+  world: SimWorld,
+  opts: {
+    payoutLovelace: bigint;
+    payoutAddress: string;
+    intentHashHex: string;
+    guardian?: boolean;
+    extra?: PartEntry[];
+  },
+): PartEntry[] => {
+  const { from, until } = simValidity(world);
+  const parts = aegisSpendParts({
+    script: world.scripts.wallet,
+    walletUtxo: world.walletUtxo,
+    settingsUtxo: world.cfgUtxo,
+    policySettingsUtxo: world.policyUtxo,
+    policy: world.policy,
+    datum: world.walletDatum,
+    scripts: {
+      guard: world.scripts.guard,
+      audit: world.scripts.audit,
+      periodLimit: world.scripts.periodLimit,
+      feeCap: world.scripts.feeCap,
+    },
+    scriptStore: world.scriptStore,
+    periodState: world.periodState,
+    periodIntervalMs: PERIOD_INTERVAL_MS,
+    auditState: world.auditState,
+    intentHashHex: opts.intentHashHex,
+    payoutAddress: opts.payoutAddress,
+    payoutAmount: [
+      { unit: "lovelace", quantity: opts.payoutLovelace.toString() },
+    ],
+    signers: [KEYS.agent],
+    guardianKeyHash: opts.guardian ? KEYS.guardian : undefined,
+    validFrom: from,
+    validUntil: until,
+    slotConfig: world.slots,
+  });
+  return [...parts, ...(opts.extra ?? [])];
+};
+
+/** Pull the failing redeemer's script hash + message out of a Scalus error. */
+function describeFailure(err: unknown): {
+  error: string;
+  enforcingScript?: string;
+} {
+  const msg = err instanceof Error ? err.message : String(err);
+  let enforcingScript: string | undefined;
+  const failures = (err as { failures?: unknown[] }).failures;
+  const haystack = failures ? JSON.stringify(failures) + msg : msg;
+  const m = haystack.match(/[0-9a-f]{56}/);
+  if (m) enforcingScript = m[0];
+  return { error: msg.split("\n")[0].slice(0, 400), enforcingScript };
+}
+
+async function evaluate(
+  world: SimWorld,
+  parts: PartEntry[],
+): Promise<{ tx: string; exUnits: ExUnitReport[] }> {
+  const builder = simTxBuilder(world);
+  const { tx } = await builder.build(parts, {
+    payer: { changeAddress: ADDRS.payer, utxos: world.payerUtxos },
+  });
+  const actions = await world.evaluator.evaluateTx(tx);
+  const exUnits: ExUnitReport[] = (actions as (Omit<Action, "data"> & { index?: number })[]).map(
+    (a) => ({
+      tag: a.tag ?? "?",
+      index: a.index ?? 0,
+      mem: Number(a.budget?.mem ?? 0),
+      cpu: Number(a.budget?.steps ?? 0),
+    }),
+  );
+  return { tx, exUnits };
+}
+
+interface ScenarioDef {
+  title: string;
+  expected: "pass" | "blocked";
+  invariant: string;
+  /** Optional intent/outflow for the audit report on PASS. */
+  auditOf?: { intentHashHex: string; outflow: bigint };
+  run: (w: SimWorld) => Promise<{ parts: PartEntry[] }>;
+}
+
+const DEFS: Record<ScenarioName, ScenarioDef> = {
+  autonomous_spend: {
+    title: "Autonomous Agent Spend (4 ADA → approved vendor)",
+    expected: "pass",
+    invariant:
+      "aegis_guard_spender: unpaused, payee ∈ allowlist, outflow < threshold · audit: seq+1, chained tip, ≤ lifetime cap",
+    auditOf: { intentHashHex: intent(0x01), outflow: 4_000_000n },
+    run: async (w) => ({
+      parts: spendParts(w, {
+        payoutLovelace: 4_000_000n,
+        payoutAddress: ADDRS.vendor,
+        intentHashHex: intent(0x01),
+      }),
+    }),
+  },
+  attack_unapproved_payee: {
+    title: "Attack: Payout to Unapproved Address (3 ADA → attacker)",
+    expected: "blocked",
+    invariant:
+      "aegis_guard_spender.non_allowlisted_no_net_gain — a credential outside allowed_payees can never net-gain",
+    run: async (w) => ({
+      parts: spendParts(w, {
+        payoutLovelace: 3_000_000n,
+        payoutAddress: ADDRS.attacker,
+        intentHashHex: intent(0x02),
+      }),
+    }),
+  },
+  attack_change_siphon: {
+    title: "Attack: Change-Disguised Siphon (attacker nets +2 ADA)",
+    expected: "blocked",
+    invariant:
+      "aegis_guard_spender.non_allowlisted_no_net_gain — attacker out (5 ADA) > attacker in (3 ADA)",
+    run: async (w) => ({
+      parts: spendParts(w, {
+        payoutLovelace: 4_000_000n,
+        payoutAddress: ADDRS.vendor,
+        intentHashHex: intent(0x02),
+        extra: [
+          spend.pubKey({ utxo: w.attackerUtxo }),
+          output({
+            address: ADDRS.attacker,
+            value: [{ unit: "lovelace", quantity: "5000000" }],
+          }),
+        ],
+      }),
+    }),
+  },
+  attack_escalation_bypass: {
+    title: "Attack: Escalated Spend Without Guardian (12 ADA)",
+    expected: "blocked",
+    invariant:
+      "aegis_guard_spender — outflow ≥ escalation_threshold requires guardian authorization",
+    run: async (w) => ({
+      parts: spendParts(w, {
+        payoutLovelace: 12_000_000n,
+        payoutAddress: ADDRS.vendor,
+        intentHashHex: intent(0x03),
+      }),
+    }),
+  },
+  escalated_with_guardian: {
+    title: "Escalated Spend With Guardian Co-Sign (12 ADA → vendor)",
+    expected: "pass",
+    invariant:
+      "aegis_guard_spender — guardian authorized; audit seq+1; chained tip",
+    auditOf: { intentHashHex: intent(0x04), outflow: 12_000_000n },
+    run: async (w) => ({
+      parts: spendParts(w, {
+        payoutLovelace: 12_000_000n,
+        payoutAddress: ADDRS.vendor,
+        intentHashHex: intent(0x04),
+        guardian: true,
+      }),
+    }),
+  },
+  attack_period_cap: {
+    title: "Attack: Rolling Period Cap Breach (16 + 6 > 20 ADA)",
+    expected: "blocked",
+    invariant:
+      "lovelace_spending_period_limit — accSpend + outflow > maxSpend for the charged period",
+    run: async (w) => {
+      // Seed the period state as if 16 ADA already went out this period.
+      const { from } = simValidity(w);
+      const nextPeriod =
+        (Math.floor(from / PERIOD_INTERVAL_MS) + 1) * PERIOD_INTERVAL_MS;
+      w.periodState = { period: nextPeriod, accSpend: 16_000_000 };
+      w.walletDatum = {
+        ...w.walletDatum,
+        spenders: w.walletDatum.spenders.map((s) =>
+          s.scriptHash === w.hashes.periodLimit
+            ? { ...s, data: spendingPeriodStateToData(w.periodState) }
+            : s,
+        ),
+      };
+      w.walletUtxo = {
+        ...w.walletUtxo,
+        output: {
+          ...w.walletUtxo.output,
+          plutusData: serializeData(walletDatumToData(w.walletDatum), "Mesh"),
+        },
+      };
+      return {
+        parts: spendParts(w, {
+          payoutLovelace: 6_000_000n,
+          payoutAddress: ADDRS.vendor,
+          intentHashHex: intent(0x05),
+        }),
+      };
+    },
+  },
+  attack_paused_breaker: {
+    title: "Attack: Spend While Circuit Breaker Is Paused (2 ADA)",
+    expected: "blocked",
+    invariant:
+      "aegis_policy_settings.EmergencyPause flips paused instantly; aegis_guard_spender rejects every spend while paused",
+    run: async (w) => {
+      // Phase 1: guardian flips the breaker — a real, evaluated PASS.
+      const pauseParts = emergencyPauseParts({
+        script: w.scripts.policy,
+        settingsUtxo: w.policyUtxo,
+        currentDatum: {
+          current: aegisPolicyToData(w.policy),
+          next: null,
+          nextApply: null,
+        },
+        currentPolicy: w.policy,
+      });
+      try {
+        const r = await evaluate(w, pauseParts);
+        (w as { _phases?: RedTeamResult["phases"] })._phases = [
+          { name: "Guardian EmergencyPause (0-delay)", verdict: "PASS", exUnits: r.exUnits },
+        ];
+      } catch (err) {
+        throw Object.assign(new Error(`SETUP: EmergencyPause phase failed: ${err}`), {
+          setupFailure: true,
+        });
+      }
+      // Live policy is now paused — reflect it in the reference UTxO.
+      w.policy = { ...w.policy, paused: true };
+      w.policyUtxo = {
+        ...w.policyUtxo,
+        output: {
+          ...w.policyUtxo.output,
+          plutusData: serializeData(
+            settingsDatumToData({
+              current: aegisPolicyToData(w.policy),
+              next: null,
+              nextApply: null,
+            }),
+            "Mesh",
+          ),
+        },
+      };
+      // Phase 2: agent spends while paused — must be rejected.
+      return {
+        parts: spendParts(w, {
+          payoutLovelace: 2_000_000n,
+          payoutAddress: ADDRS.vendor,
+          intentHashHex: intent(0x06),
+        }),
+      };
+    },
+  },
+};
+
+export async function runScenario(name: ScenarioName): Promise<RedTeamResult> {
+  const def = DEFS[name];
+  const world = createWorld();
+  const t0 = Date.now();
+  try {
+    const { parts } = await def.run(world);
+    const { tx, exUnits } = await evaluate(world, parts);
+    const phases = (world as { _phases?: RedTeamResult["phases"] })._phases;
+    return {
+      scenario: name,
+      title: def.title,
+      expected: def.expected,
+      verdict: "PASS",
+      verdictOk: def.expected === "pass",
+      txBytes: tx.length / 2,
+      exUnits,
+      phases,
+      invariant: def.invariant,
+      ms: Date.now() - t0,
+      audit: def.auditOf
+        ? {
+            seq: world.auditState.seq + 1,
+            tipHash: computeAuditTipHex(
+              world.auditState.tipHash,
+              def.auditOf.intentHashHex,
+              def.auditOf.outflow,
+            ),
+            totalSpent: String(world.auditState.totalSpent + def.auditOf.outflow),
+          }
+        : undefined,
+    };
+  } catch (err) {
+    const setup = (err as { setupFailure?: boolean }).setupFailure === true;
+    const { error, enforcingScript } = describeFailure(err);
+    return {
+      scenario: name,
+      title: def.title,
+      expected: def.expected,
+      verdict: setup ? "SETUP FAILURE" : "BLOCKED ON-CHAIN",
+      verdictOk: !setup && def.expected === "blocked",
+      phases: (world as { _phases?: RedTeamResult["phases"] })._phases,
+      enforcingScript,
+      invariant: def.invariant,
+      error,
+      ms: Date.now() - t0,
+    };
+  }
+}
+
+export async function runRedTeam(scenario: string): Promise<RedTeamResult[]> {
+  const names =
+    scenario === "all" ? [...SCENARIOS] : [scenario as ScenarioName];
+  const out: RedTeamResult[] = [];
+  for (const n of names) {
+    if (!SCENARIOS.includes(n)) {
+      throw new Error(
+        `unknown scenario: ${n} (valid: ${SCENARIOS.join(", ")}, all)`,
+      );
+    }
+    out.push(await runScenario(n));
+  }
+  return out;
+}
