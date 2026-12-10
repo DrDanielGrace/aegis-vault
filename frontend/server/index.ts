@@ -11,10 +11,16 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { readFileSync, existsSync, statSync } from "node:fs";
 import { extname, join, resolve, normalize } from "node:path";
 import { resolveProvider, overrideFromHeaders } from "./env.js";
-import { vaultState, loadDeployment } from "./vault.js";
+import {
+  vaultState,
+  vaultStateCached,
+  warmVaultCache,
+  loadDeployment,
+} from "./vault.js";
 import {
   runCustomSandbox,
-  runRedTeam,
+  runRedTeamCached,
+  warmRedTeamCache,
   SCENARIOS,
   SCENARIO_META,
   type SandboxParams,
@@ -96,13 +102,19 @@ const server = createServer(async (req, res) => {
     }
 
     if (path === "/api/vault/state") {
-      return json(res, 200, await vaultState(cfg));
+      const hasOverride = Boolean(override.kind || override.key || override.url);
+      const fresh = url.searchParams.get("fresh") === "1";
+      return json(
+        res,
+        200,
+        hasOverride ? await vaultState(cfg) : await vaultStateCached(cfg, fresh),
+      );
     }
 
     if (path === "/api/redteam/run" && req.method === "POST") {
       const body = JSON.parse((await readBody(req)) || "{}");
       const scenario = String(body.scenario ?? "all");
-      const results = await runRedTeam(scenario);
+      const results = await runRedTeamCached(scenario, body.fresh === true);
       return json(res, 200, {
         evaluator: "OfflineEvaluatorScalus (real compiled Plutus V3)",
         results,
@@ -179,4 +191,8 @@ server.listen(PORT, () => {
   console.log(`  network:  ${cfg.network}`);
   console.log(`  provider: ${cfg.kind} (${cfg.detail})`);
   console.log(`  blueprint: ${blueprintStatus().loaded ? "loaded" : "MISSING (run just build)"}`);
+  // Pre-warm so the first visitor gets live Preprod state + the real 7/7
+  // Plutus V3 scoreboard in single-digit milliseconds.
+  warmVaultCache(cfg);
+  warmRedTeamCache();
 });

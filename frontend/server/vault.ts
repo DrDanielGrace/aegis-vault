@@ -165,6 +165,10 @@ interface LiveTx {
   cardanoscan: string;
 }
 
+/** Confirmed-tx block metadata is immutable — cache it forever in memory so
+ *  `txs/<hash>` is fetched at most once per process. */
+const txMetaCache = new Map<string, { blockHeight?: number; blockTime?: number }>();
+
 /** Recent confirmed protocol transactions — every recorded proof hash merged
  *  with live block heights/timestamps where the index exposes them. */
 async function liveTxs(
@@ -207,6 +211,10 @@ async function liveTxs(
           t.blockHeight = r.block_height;
           t.blockTime = r.block_time;
           seen.set(r.tx_hash, t);
+          txMetaCache.set(r.tx_hash, {
+            blockHeight: r.block_height,
+            blockTime: r.block_time,
+          });
         }
       }
     }
@@ -223,6 +231,12 @@ async function liveTxs(
   if (get) {
     for (const t of seen.values()) {
       if (t.blockHeight == null) {
+        const hit = txMetaCache.get(t.txHash);
+        if (hit?.blockHeight != null) {
+          t.blockHeight = hit.blockHeight;
+          t.blockTime = hit.blockTime;
+          continue;
+        }
         try {
           const info = (await get.call(provider, `txs/${t.txHash}`)) as {
             block_height?: number;
@@ -230,6 +244,10 @@ async function liveTxs(
           };
           if (info?.block_height != null) t.blockHeight = info.block_height;
           if (info?.block_time != null) t.blockTime = info.block_time;
+          txMetaCache.set(t.txHash, {
+            blockHeight: info?.block_height ?? undefined,
+            blockTime: info?.block_time ?? undefined,
+          });
         } catch {
           // leave un-timestamped
         }
@@ -430,4 +448,52 @@ export async function vaultState(
     ),
     spenders: deployment.spenders,
   };
+}
+
+/* ==================== default-provider SWR cache =========================
+ * The site polls every 15s; the provider round-trip (chain tip + 4 watched
+ * addresses + UTxO set) is the expensive part. Serve the last good snapshot
+ * in <5ms and refresh asynchronously once it is ~12s stale. Custom
+ * X-Provider-* requests bypass this entirely (handled in index.ts). */
+
+const SWR_MS = 12_000;
+let swrData: Record<string, unknown> | null = null;
+let swrAt = 0;
+let swrInflight: Promise<Record<string, unknown>> | null = null;
+
+async function refreshSwr(cfg: ProviderConfig): Promise<Record<string, unknown>> {
+  const data = await vaultState(cfg);
+  swrData = data;
+  swrAt = Date.now();
+  return data;
+}
+
+export async function vaultStateCached(
+  cfg: ProviderConfig,
+  fresh = false,
+): Promise<Record<string, unknown>> {
+  if (fresh || !swrData) {
+    // Cold or explicit refresh — wait for the real state, then cache it.
+    swrInflight = swrInflight ?? refreshSwr(cfg).finally(() => {
+      swrInflight = null;
+    });
+    return swrInflight;
+  }
+  if (Date.now() - swrAt > SWR_MS) {
+    // Stale — kick a background refresh, serve the snapshot immediately.
+    swrInflight = swrInflight ?? refreshSwr(cfg).finally(() => {
+      swrInflight = null;
+    });
+    void swrInflight.catch(() => {});
+  }
+  return swrData;
+}
+
+/** Pre-warm once at startup and keep the snapshot fresh in the background. */
+export function warmVaultCache(cfg: ProviderConfig): void {
+  void refreshSwr(cfg).catch(() => {});
+  const t = setInterval(() => {
+    void refreshSwr(cfg).catch(() => {});
+  }, 15_000);
+  t.unref();
 }

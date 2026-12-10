@@ -461,6 +461,44 @@ export async function runRedTeam(scenario: string): Promise<RedTeamResult[]> {
   return out;
 }
 
+/* ==================== pre-warmed "all" cache =============================
+ * The 7-scenario gauntlet is deterministic real Plutus V3 execution against
+ * the compiled blueprint — identical results every run. Evaluate once at
+ * startup so the first page load gets the full scoreboard in <5ms; explicit
+ * re-runs pass fresh=true for a live on-demand evaluation. */
+let allCache: RedTeamResult[] | null = null;
+let allInflight: Promise<RedTeamResult[]> | null = null;
+
+export async function runRedTeamCached(
+  scenario: string,
+  fresh = false,
+): Promise<RedTeamResult[]> {
+  if (scenario === "all" && !fresh && allCache) return allCache;
+  if (scenario === "all") {
+    allInflight =
+      allInflight ??
+      runRedTeam("all")
+        .then((r) => {
+          allCache = r;
+          return r;
+        })
+        .finally(() => {
+          allInflight = null;
+        });
+    return allInflight;
+  }
+  return runRedTeam(scenario);
+}
+
+/** Evaluate the full gauntlet once at startup so the first visitor is instant. */
+export function warmRedTeamCache(): void {
+  void runRedTeam("all")
+    .then((r) => {
+      allCache = r;
+    })
+    .catch(() => {});
+}
+
 /* ==================== custom "Try to Break AegisVault" sandbox ============ */
 
 export interface SandboxParams {

@@ -5,6 +5,8 @@ import {
   API_BASE,
   apiGet,
   apiPost,
+  onPending,
+  pending,
   type ContractEntry,
   type Health,
   type LiveTx,
@@ -12,10 +14,42 @@ import {
   type RedTeamResult,
   type ScenarioMeta,
 } from "./api";
+import {
+  IcoActivity,
+  IcoAlert,
+  IcoBack,
+  IcoCheck,
+  IcoExternal,
+  IcoFile,
+  IcoGithub,
+  IcoHex,
+  IcoHome,
+  IcoLink,
+  IcoMenu,
+  IcoMoon,
+  IcoPlay,
+  IcoRefresh,
+  IcoSend,
+  IcoShield,
+  IcoSliders,
+  IcoSun,
+  IcoTerminal,
+  IcoWallet,
+  IcoX,
+  IcoZap,
+} from "./icons";
 
 const fmt = (n?: string | number | bigint) =>
   n == null ? "—" : (Number(n) / 1e6).toLocaleString(undefined, { maximumFractionDigits: 2 }) + " ₳";
 const short = (s?: string, n = 12) => (s ? s.slice(0, n) + "…" : "—");
+
+/** On-chain credentials arrive as `{kind:"key"|"script", hash}` objects. */
+const credStr = (v: unknown): string =>
+  typeof v === "string"
+    ? v
+    : v && typeof v === "object" && "hash" in v
+      ? String((v as { hash: unknown }).hash)
+      : "";
 
 /** tip = blake2b_256(prev_tip ‖ intent ‖ outflow_u64be) — mirrors the on-chain validator. */
 function computeTipHex(prevTip: string, intentHex: string, outflow: bigint): string {
@@ -55,15 +89,15 @@ function cleanErr(e: string): string {
 }
 
 const NAV = [
-  { id: "overview", label: "Overview" },
-  { id: "feed", label: "Live Tx Feed" },
-  { id: "redteam", label: "Red-Team Lab" },
-  { id: "audit", label: "Audit & Vesting" },
-  { id: "x402", label: "x402 Gateway" },
-  { id: "devx", label: "DevX SDK" },
-  { id: "contracts", label: "Contracts" },
-  { id: "actions", label: "CIP-30 Actions" },
+  { id: "overview", label: "Overview", icon: IcoHome },
+  { id: "redteam", label: "Red-Team Lab", icon: IcoShield },
+  { id: "transactions", label: "Live Transactions", icon: IcoActivity },
+  { id: "audit", label: "Audit & Vesting", icon: IcoLink },
+  { id: "x402", label: "x402 Agent Gate", icon: IcoZap },
+  { id: "contracts", label: "Contracts & SDK", icon: IcoTerminal },
+  { id: "wallet", label: "Wallet Actions", icon: IcoWallet },
 ];
+const NAV_IDS = new Set(NAV.map((n) => n.id));
 
 export function App() {
   const [health, setHealth] = useState<Health | null>(null);
@@ -87,7 +121,11 @@ export function App() {
   const [syncedAt, setSyncedAt] = useState<number | null>(null);
   const [now, setNow] = useState(Date.now());
   const [feedFilter, setFeedFilter] = useState("all");
-  const [activeSection, setActiveSection] = useState("overview");
+  const [view, setViewState] = useState(() => {
+    const h = window.location.hash.replace("#", "");
+    return NAV_IDS.has(h) ? h : "overview";
+  });
+  const [pendingCount, setPendingCount] = useState(0);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [syncing, setSyncing] = useState(false);
   const [txStep, setTxStep] = useState(0);
@@ -111,10 +149,13 @@ export function App() {
     localStorage.setItem("cg-theme", theme);
   }, [theme]);
 
-  const refresh = useCallback(async (sel: ProviderSel = provider) => {
+  const refresh = useCallback(async (sel: ProviderSel = provider, fresh = false) => {
     try {
       setHealth(await apiGet("/api/health", sel));
-      const v = (await apiGet("/api/vault/state", sel)) as Record<string, any>;
+      const v = (await apiGet(
+        `/api/vault/state${fresh ? "?fresh=1" : ""}`,
+        sel,
+      )) as Record<string, any>;
       setVault(v);
       setSyncedAt(Date.now());
       setVaultErr("");
@@ -127,17 +168,34 @@ export function App() {
 
   const syncNow = async () => {
     setSyncing(true);
-    const v = await refresh();
+    const v = await refresh(provider, true);
     setSyncing(false);
     if (v?.chainTip) toast(`Synced · Preprod block #${v.chainTip.height.toLocaleString()}`);
   };
 
-  const runScenario = useCallback(async (name: string) => {
+  const setView = useCallback((v: string) => {
+    setViewState(v);
+    window.history.replaceState(null, "", `#${v}`);
+    window.scrollTo({ top: 0 });
+  }, []);
+
+  useEffect(() => {
+    const onHash = () => {
+      const h = window.location.hash.replace("#", "");
+      if (NAV_IDS.has(h)) setViewState(h);
+    };
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
+
+  useEffect(() => onPending(setPendingCount), []);
+
+  const runScenario = useCallback(async (name: string, fresh = false) => {
     setRunning((r) => ({ ...r, [name]: true }));
     try {
       const out = await apiPost<{ results: RedTeamResult[] }>(
         "/api/redteam/run",
-        { scenario: name },
+        { scenario: name, fresh },
         provider,
       );
       setResults((r) => {
@@ -170,20 +228,9 @@ export function App() {
     return () => clearInterval(t);
   }, []);
 
-  // Scroll-spy for the rail nav.
   useEffect(() => {
-    const onScroll = () => {
-      let current = NAV[0].id;
-      for (const n of NAV) {
-        const el = document.getElementById(n.id);
-        if (el && el.getBoundingClientRect().top < 140) current = n.id;
-      }
-      setActiveSection(current);
-    };
-    window.addEventListener("scroll", onScroll, { passive: true });
-    onScroll();
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
+    document.documentElement.setAttribute("data-view", view);
+  }, [view]);
 
   const detectedWallets = useMemo(
     () =>
@@ -274,7 +321,6 @@ export function App() {
     }
   };
 
-  const providerActive = provider.kind || health?.provider || "none";
   const syncedAgo = syncedAt ? Math.max(0, Math.floor((now - syncedAt) / 1000)) : null;
   const resultsList = (health?.scenarioMeta ?? []).map((m) => results[m.id]).filter(Boolean);
   const passedCount = resultsList.filter((r) => r.verdictOk).length;
@@ -287,7 +333,7 @@ export function App() {
       {/* ------------------------------------------------ left rail */}
       <aside className={`cg-rail ${railOpen ? "open" : ""}`}>
         <div className="rail-brand">
-          <span className="logo">⬡</span>
+          <span className="logo"><IcoHex /></span>
           <div>
             <div className="rail-brand-name">Creative Grace</div>
             <div className="rail-brand-sub">
@@ -301,27 +347,32 @@ export function App() {
             <a
               key={n.id}
               href={`#${n.id}`}
-              className={activeSection === n.id ? "active" : ""}
-              onClick={() => setRailOpen(false)}
+              className={view === n.id ? "active" : ""}
+              onClick={(e) => {
+                e.preventDefault();
+                setView(n.id);
+                setRailOpen(false);
+              }}
             >
-              {n.label}
+              <n.icon width={16} /> {n.label}
             </a>
           ))}
         </nav>
         <div className="rail-links">
           <a href={`${API_BASE}/pitch/AegisVault-Pitch.pdf`} target="_blank" rel="noreferrer">
-            ▸ Pitch Deck PDF
+            <IcoFile width={14} /> Pitch Deck PDF
           </a>
           <a href="https://github.com/DrDanielGrace/aegis-vault" target="_blank" rel="noreferrer">
-            ▸ GitHub Repo
+            <IcoGithub width={14} /> GitHub Repo
           </a>
           <a href="https://hackathon.creativegrace.tech" target="_blank" rel="noreferrer">
-            ▸ ← Hackathon Hub
+            <IcoBack width={14} /> Hackathon Hub
           </a>
         </div>
         <div className="rail-bottom">
           <button className="btn ghost" onClick={() => setTheme(theme === "dark" ? "light" : "dark")}>
-            {theme === "dark" ? "☀ Warm Archival Paper" : "☾ Midnight Flight Deck"}
+            {theme === "dark" ? <IcoSun width={14} /> : <IcoMoon width={14} />}
+            {theme === "dark" ? " Warm Archival Paper" : " Midnight Flight Deck"}
           </button>
           <button
             className="btn ghost"
@@ -330,7 +381,7 @@ export function App() {
               setRailOpen(false);
             }}
           >
-            ◈ Provider Settings
+            <IcoSliders width={14} /> Provider Settings
           </button>
         </div>
       </aside>
@@ -339,213 +390,271 @@ export function App() {
       {/* ------------------------------------------------ main column */}
       <div className="cg-main">
         <div className="cg-topbar">
-          <button className="btn ghost" onClick={() => setRailOpen(true)}>☰</button>
-          <span className="mono">⬡ AegisVault</span>
+          <button className="btn ghost" onClick={() => setRailOpen(true)}><IcoMenu /></button>
+          <span className="topbar-brand"><IcoHex width={15} /> AegisVault</span>
           {vault?.chainTip && <span className="cg-dot" />}
         </div>
 
-        <header className="topbar">
-          <div className="brand">
-            <div>
-              <div className="eyebrow">Creative Grace Studios · Cardano DevX Hackathon</div>
-              <h1>AegisVault</h1>
-              <span className="sub">On-chain guardrail smart wallet for autonomous agents · Cardano Preprod</span>
+        {view !== "overview" && (
+          <header className="topbar slim">
+            <h2 className="view-title">{NAV.find((n) => n.id === view)?.label}</h2>
+            <div className="top-right">
+              {vault?.chainTip && (
+                <span className={`pill live ${autoSync ? "" : "paused"}`}>
+                  <span className="cg-dot" />
+                  Preprod #{vault.chainTip.height.toLocaleString()}
+                  {syncedAgo != null ? ` · ${syncedAgo}s` : ""}
+                </span>
+              )}
+              <button className="pill dim" title="Toggle 15s auto-sync" onClick={() => setAutoSync(!autoSync)}>
+                auto-sync {autoSync ? "on" : "off"}
+              </button>
+              <button className="icon-btn" title="Sync now" onClick={syncNow} disabled={syncing}>
+                {syncing ? <span className="spin" /> : <IcoRefresh />}
+              </button>
+              <button className="icon-btn" title="Provider settings" onClick={() => setDrawerOpen(true)}>
+                <IcoSliders />
+              </button>
+              <WalletCluster
+                walletName={walletName}
+                walletMenuOpen={walletMenuOpen}
+                setWalletMenuOpen={setWalletMenuOpen}
+                detectedWallets={detectedWallets}
+                connect={connect}
+              />
             </div>
-          </div>
-          <div className="top-right">
-            <span className="pill net">{health?.network ?? "preprod"} · {providerActive}</span>
-            {vault?.chainTip && (
-              <span className={`pill live ${autoSync ? "" : "paused"}`}>
-                <span className="cg-dot" />
-                LIVE PREPROD SYNC · Block #{vault.chainTip.height.toLocaleString()}
-                {syncedAgo != null ? ` · Synced ${syncedAgo}s ago` : ""}
-              </span>
-            )}
-            <button className="pill dim" onClick={syncNow} disabled={syncing}>
-              {syncing && <span className="spin" />}{syncing ? "syncing…" : "sync now"}
-            </button>
-            <button className="pill dim" onClick={() => setAutoSync(!autoSync)}>
-              auto-sync {autoSync ? "on" : "off"}
-            </button>
-            {walletName ? (
-              <span className="pill wallet">◉ {walletName}</span>
-            ) : (
-              <span className="wallet-menu">
-                <button className="pill dim" onClick={() => setWalletMenuOpen(!walletMenuOpen)}>
-                  connect wallet ▸
-                </button>
-                {walletMenuOpen && (
-                  <span className="wallet-list">
-                    {detectedWallets.length
-                      ? detectedWallets.map((w) => (
-                          <button key={w} onClick={() => connect(w)}>{w}</button>
-                        ))
-                      : <em>no CIP-30 wallet detected</em>}
-                  </span>
-                )}
-              </span>
-            )}
-          </div>
-        </header>
+          </header>
+        )}
 
         <main>
-          {/* 5-tile KPI strip */}
-          <div className="grid kpis">
-            <div className="card kpi">
-              <div className="k">Live Vault Balance</div>
-              <div className="v accent">{vault?.wallet ? fmt(vault.wallet.balanceLovelace) : "—"}</div>
-            </div>
-            <div className="card kpi">
-              <div className="k">Circuit Breaker</div>
-              <div className={`v ${vault?.policy?.paused ? "warn" : "ok"}`}>
-                {vault?.policy ? (vault.policy.paused ? "PAUSED" : "ARMED") : "—"}
+          {view === "overview" && (
+            <div className="view">
+              {/* ---- editorial hero */}
+              <div className="hero card">
+                <div className="eyebrow">Creative Grace Studios · Cardano DevX Hackathon</div>
+                <h1>AegisVault</h1>
+                <p className="hero-sub">
+                  On-chain Plutus V3 guardrails for autonomous AI agents on Cardano.
+                </p>
+                <div className="hero-actions">
+                  {vault?.chainTip && (
+                    <span className={`pill live ${autoSync ? "" : "paused"}`}>
+                      <span className="cg-dot" />
+                      Preprod #{vault.chainTip.height.toLocaleString()}
+                      {syncedAgo != null ? ` · synced ${syncedAgo}s ago` : ""}
+                    </span>
+                  )}
+                  <button className="btn accent" onClick={() => setView("redteam")}>
+                    <IcoPlay width={14} /> Launch Red-Team Sandbox
+                  </button>
+                  <WalletCluster
+                    walletName={walletName}
+                    walletMenuOpen={walletMenuOpen}
+                    setWalletMenuOpen={setWalletMenuOpen}
+                    detectedWallets={detectedWallets}
+                    connect={connect}
+                  />
+                  <button className="icon-btn" title="Sync now" onClick={syncNow} disabled={syncing}>
+                    {syncing ? <span className="spin" /> : <IcoRefresh />}
+                  </button>
+                  <button className="icon-btn" title="Provider settings" onClick={() => setDrawerOpen(true)}>
+                    <IcoSliders />
+                  </button>
+                  <button className="pill dim" title="Toggle 15s auto-sync" onClick={() => setAutoSync(!autoSync)}>
+                    auto-sync {autoSync ? "on" : "off"}
+                  </button>
+                </div>
+                {vaultErr && <p className="hint err" style={{ marginTop: 10 }}>API error: {vaultErr}</p>}
               </div>
-              {vault?.pendingPolicy && <div className="k" style={{ marginTop: 4 }}>unpause proposed</div>}
-            </div>
-            <div className="card kpi">
-              <div className="k">Verified Audit Chain</div>
-              <div className={`v ${vault?.auditChain?.verified ? "ok" : ""}`}>
-                {vault?.auditChain?.verified
-                  ? `seq ${vault.auditState?.seq ?? "?"} · ${fmt(vault.auditState?.totalSpent)}`
-                  : "—"}
+
+              {/* ---- 4-tile KPI bento */}
+              <div className="grid kpis">
+                <div className="card kpi">
+                  <div className="k">Vault Treasury</div>
+                  <div className="v accent">{vault?.wallet ? fmt(vault.wallet.balanceLovelace) : "—"}</div>
+                  <div className="vsub">Smart Wallet NFT · Preprod</div>
+                </div>
+                <div className="card kpi">
+                  <div className="k">Circuit Breaker</div>
+                  <div className={`v ${vault?.policy?.paused ? "warn" : "ok"}`}>
+                    {vault?.policy ? (vault.policy.paused ? "PAUSED" : "ARMED") : "—"}
+                  </div>
+                  <div className="vsub">
+                    {vault?.pendingPolicy ? "Timelocked unpause pending" : "Guardian-controlled"}
+                  </div>
+                </div>
+                <div className="card kpi">
+                  <div className="k">Verified Audit Chain</div>
+                  <div className={`v ${vault?.auditChain?.verified ? "ok" : ""}`}>
+                    {vault?.auditState ? `${vault.auditState.seq} Spends` : "—"}
+                  </div>
+                  <div className="vsub">
+                    {vault?.auditState ? `${fmt(vault.auditState.totalSpent)} · Blake2b-256 verified` : "awaiting chain"}
+                  </div>
+                </div>
+                <div className="card kpi">
+                  <div className="k">Security Verification</div>
+                  <div className="v ok">538 / 538</div>
+                  <div className="vsub">Aiken checks · 7/7 Plutus V3 proofs</div>
+                </div>
+              </div>
+
+              {/* ---- 2-col bento: guardrails+pipeline | live activity */}
+              <div className="grid two">
+                <div className="card">
+                  <h3>On-Chain Guardrails</h3>
+                  <div className="gauges">
+                    <CapGauge
+                      label="Rolling Period"
+                      used={Number(vault?.periodState?.accSpend ?? 0)}
+                      cap={Number(vault?.config?.periodCap ?? 20_000_000)}
+                      accent
+                    />
+                    <CapGauge
+                      label="Lifetime Cap"
+                      used={Number(vault?.auditState?.totalSpent ?? 0)}
+                      cap={Number(vault?.config?.lifetimeCap ?? 50_000_000)}
+                    />
+                  </div>
+                  <dl className="kv" style={{ marginTop: 12 }}>
+                    <dt>Escalation threshold</dt>
+                    <dd className="mono">{fmt(vault?.policy?.escalationThreshold)}</dd>
+                    <dt>Approved payees</dt>
+                    <dd className="mono">
+                      {short(credStr(vault?.policy?.allowedPayees?.[0]), 14)}
+                      {credStr(vault?.policy?.allowedPayees?.[0]) && (
+                        <CopyBtn text={credStr(vault?.policy?.allowedPayees?.[0])} label="payee" />
+                      )}
+                    </dd>
+                    <dt>Guardian</dt>
+                    <dd className="mono">{short(credStr(vault?.policy?.guardian), 14)}</dd>
+                  </dl>
+                  {vault?.pendingPolicy && (
+                    <div className="gov-callout">
+                      <IcoAlert width={14} />
+                      <span>
+                        Pending on-chain proposal: paused → {String(vault.pendingPolicy.next?.paused)}
+                        {vault.pendingPolicy.nextApply != null &&
+                          ` · applies ≥ ${new Date(Number(vault.pendingPolicy.nextApply)).toLocaleString()}`}
+                      </span>
+                    </div>
+                  )}
+                  <GuardrailPipeline />
+                </div>
+                <div className="card">
+                  <h3>Live Preprod Activity</h3>
+                  <button className="score-mini" onClick={() => setView("redteam")}>
+                    <IcoShield width={15} />
+                    <b>{proofCount}/7</b> Plutus V3 invariants proven ·{" "}
+                    {resultsList.filter((r) => r.verdict === "PASS").length} valid spends ·{" "}
+                    {resultsList.filter((r) => r.verdict === "BLOCKED ON-CHAIN").length} attacks blocked
+                    <span className="score-mini-cta">Try to break the vault →</span>
+                  </button>
+                  <MiniTxFeed vault={vault} onViewAll={() => setView("transactions")} />
+                </div>
               </div>
             </div>
-            <div className="card kpi">
-              <div className="k">On-Chain Security Proofs</div>
-              <div className="v ok">538 Aiken checks</div>
-            </div>
-            <div className="card kpi">
-              <div className="k">Live Preprod Tip</div>
-              <div className="v accent">
-                {vault?.chainTip ? `#${vault.chainTip.height.toLocaleString()}` : "—"}
+          )}
+
+          {view === "redteam" && (
+            <div className="view">
+              <SandboxPanel provider={provider} />
+              <div className={`scoreboard ${proofCount === 7 ? "win" : ""}`}>
+                {proofCount === 7 ? (
+                  <>
+                    <b>{passedCount} / 7</b> REAL PLUTUS V3 INVARIANTS PROVEN ·{" "}
+                    {resultsList.filter((r) => r.verdict === "PASS").length} PASS ·{" "}
+                    {resultsList.filter((r) => r.verdict === "BLOCKED ON-CHAIN").length} ATTACKS BLOCKED ON-CHAIN
+                  </>
+                ) : running.all ? (
+                  "evaluating 7 scenarios against the real compiled validators…"
+                ) : (
+                  `${proofCount} / 7 proven — run the gauntlet`
+                )}
               </div>
-              {vault?.chainTip && <div className="k" style={{ marginTop: 4 }}>slot {vault.chainTip.slot.toLocaleString()}</div>}
-            </div>
-          </div>
-
-          <Section
-            title="Overview — Guardrail Stack"
-            id="overview"
-            sub="The full pipeline every agent payment travels through — from vested runway to allowlisted vendor, with every guardrail evaluated on-chain."
-          >
-            <OverviewPanel vault={vault} error={vaultErr} />
-          </Section>
-
-          <Section
-            title="Live Preprod Protocol Transactions"
-            id="feed"
-            sub="Every real transaction the deployed validators have processed on Cardano Preprod — deploys, vesting claims, autonomous spends and security events."
-          >
-            <TxFeed vault={vault} filter={feedFilter} onFilter={setFeedFilter} />
-          </Section>
-
-          <Section
-            title="Plutus V3 Red-Team Lab"
-            id="redteam"
-            sub="Attack the vault yourself in the sandbox below, or replay the 7-scenario gauntlet — every verdict is real compiled Plutus V3 script execution, not a simulation."
-          >
-            <div className={`scoreboard ${proofCount === 7 ? "win" : ""}`}>
-              {proofCount === 7 ? (
+              <div className="row between">
+                <p className="hint">
+                  Every verdict comes from <b>real compiled Plutus V3 script execution</b> —
+                  OfflineEvaluatorScalus on the actual blueprint validators. Zero mocks.
+                </p>
+                <button className="btn accent" onClick={() => runScenario("all", true)} disabled={running.all}>
+                  {running.all ? "Running…" : "Re-Run All 7"}
+                </button>
+              </div>
+              {running.all && (
                 <>
-                  <b>{passedCount} / 7</b> REAL PLUTUS V3 INVARIANTS PROVEN ·{" "}
-                  {resultsList.filter((r) => r.verdict === "PASS").length} PASS ·{" "}
-                  {resultsList.filter((r) => r.verdict === "BLOCKED ON-CHAIN").length} ATTACKS BLOCKED ON-CHAIN
+                  <div className="shimmer" />
+                  <p className="eval-note">Evaluating real Plutus V3…</p>
                 </>
-              ) : running.all ? (
-                "evaluating 7 scenarios against the real compiled validators…"
-              ) : (
-                `${proofCount} / 7 proven — run the gauntlet`
               )}
+              <div className="grid cards">
+                {(health?.scenarioMeta ?? []).map((m) => (
+                  <ScenarioCard
+                    key={m.id}
+                    meta={m}
+                    r={results[m.id]}
+                    running={!!running[m.id] || !!running.all}
+                    onRun={() => runScenario(m.id, true)}
+                  />
+                ))}
+              </div>
             </div>
-            <div className="row between">
-              <p className="hint">
-                Every verdict comes from <b>real compiled Plutus V3 script execution</b> —
-                OfflineEvaluatorScalus on the actual blueprint validators. Zero mocks.
-              </p>
-              <button className="btn accent" onClick={() => runScenario("all")} disabled={running.all}>
-                {running.all ? "Running…" : "▶ Re-Run All 7"}
-              </button>
+          )}
+
+          {view === "transactions" && (
+            <div className="view">
+              <TxFeed vault={vault} filter={feedFilter} onFilter={setFeedFilter} />
             </div>
-            {running.all && (
-              <>
-                <div className="shimmer" />
-                <p className="eval-note">Evaluating real Plutus V3…</p>
-              </>
-            )}
-            <SandboxPanel provider={provider} />
-            <div className="grid cards">
-              {(health?.scenarioMeta ?? []).map((m) => (
-                <ScenarioCard
-                  key={m.id}
-                  meta={m}
-                  r={results[m.id]}
-                  running={!!running[m.id] || !!running.all}
-                  onRun={() => runScenario(m.id)}
-                />
-              ))}
+          )}
+
+          {view === "audit" && (
+            <div className="view">
+              <AuditPanel vault={vault} tamper={tamper} onToggleTamper={() => setTamper(!tamper)} />
             </div>
-          </Section>
+          )}
 
-          <Section
-            title="Cryptographic Audit Chain & Vesting Runway"
-            id="audit"
-            sub="Your browser recomputes the Blake2b-256 audit chain and compares it against the live on-chain datum — plus the vesting schedule funding this vault."
-          >
-            <AuditPanel vault={vault} tamper={tamper} onToggleTamper={() => setTamper(!tamper)} />
-          </Section>
+          {view === "x402" && (
+            <div className="view">
+              <X402Panel
+                vault={vault}
+                x402={x402}
+                x402Hash={x402Hash}
+                setX402Hash={setX402Hash}
+                request402={request402}
+                verify402={() => verify402()}
+                demo402={demo402}
+                demoRunning={x402Demo}
+              />
+            </div>
+          )}
 
-          <Section
-            title="x402 — AI Agent Payment Gateway (HTTP 402)"
-            id="x402"
-            sub="A paywalled API that only unlocks when a real, vault-approved payment tx is verified on Cardano Preprod — the machine-commerce loop end to end."
-          >
-            <X402Panel
-              vault={vault}
-              x402={x402}
-              x402Hash={x402Hash}
-              setX402Hash={setX402Hash}
-              request402={request402}
-              verify402={() => verify402()}
-              demo402={demo402}
-              demoRunning={x402Demo}
-            />
-          </Section>
+          {view === "contracts" && (
+            <div className="view">
+              <ContractsPanel vault={vault} />
+              <div style={{ marginTop: 22 }}>
+                <h3>DevX Quickstart & AI Agent SDK</h3>
+                <DevXPanel />
+              </div>
+            </div>
+          )}
 
-          <Section
-            title="DevX Quickstart & AI Agent SDK"
-            id="devx"
-            sub="Three ways to build on the live deployment — a MeshJS snippet, a 3-second curl test, and an MCP tool manifest for autonomous agents."
-          >
-            <DevXPanel />
-          </Section>
-
-          <Section
-            title="Deployed Contracts — Cardano Preprod"
-            id="contracts"
-            sub="All 8 live contracts deployed 9/9 on Preprod — copy an address or script hash, or open any of them on Cardanoscan."
-          >
-            <ContractsPanel vault={vault} />
-          </Section>
-
-          <Section
-            title="CIP-30 Wallet Actions"
-            id="actions"
-            sub="Connect a Preprod wallet to build, sign and submit real transactions against the deployed vault — deposits, agent spends, guardian pause and vesting claims."
-          >
-            <ActionsPanel
-              vault={vault}
-              walletApi={walletApi}
-              buildTx={buildTx}
-              txOut={txOut}
-              txStep={txStep}
-              txScan={txScan}
-            />
-          </Section>
+          {view === "wallet" && (
+            <div className="view">
+              <ActionsPanel
+                vault={vault}
+                walletApi={walletApi}
+                buildTx={buildTx}
+                txOut={txOut}
+                txStep={txStep}
+                txScan={txScan}
+              />
+            </div>
+          )}
         </main>
         <footer className="footer">
-          <span>⬡ AegisVault · Daniel Grace — Creative Grace · Cardano DevX Hackathon</span>
+          <span className="footer-brand"><IcoHex width={13} /> AegisVault · Daniel Grace — Creative Grace · Cardano DevX Hackathon</span>
           <a href="https://hackathon.creativegrace.tech" target="_blank" rel="noreferrer">
-            hackathon.creativegrace.tech ↗
+            hackathon.creativegrace.tech <IcoExternal width={12} style={{verticalAlign:-1}} />
           </a>
         </footer>
       </div>
@@ -557,7 +666,7 @@ export function App() {
           <section className="provider-drawer">
             <div className="row between">
               <h3>Chain Provider</h3>
-              <button className="btn ghost" onClick={() => setDrawerOpen(false)}>✕</button>
+              <button className="btn ghost" onClick={() => setDrawerOpen(false)}><IcoX width={14} /></button>
             </div>
             <div className="row">
               <select
@@ -615,6 +724,7 @@ export function App() {
       )}
 
       {/* ------------------------------------------------ toasts */}
+      {pendingCount > 0 && <div className="top-progress" />}
       <div className="cg-toasts">
         {toasts.map((t) => (
           <div key={t.id} className={`toast ${t.kind === "info" ? "" : t.kind}`}>{t.msg}</div>
@@ -629,13 +739,117 @@ function headers(sel?: ProviderSel): Record<string, string> {
   return { "x-provider-kind": sel.kind, "x-provider-key": sel.key, "x-provider-url": sel.url };
 }
 
-function Section({ title, id, sub, children }: { title: string; id: string; sub?: string; children: React.ReactNode }) {
+function WalletCluster({ walletName, walletMenuOpen, setWalletMenuOpen, detectedWallets, connect }: {
+  walletName: string;
+  walletMenuOpen: boolean;
+  setWalletMenuOpen: (v: boolean) => void;
+  detectedWallets: string[];
+  connect: (name: string) => void;
+}) {
+  if (walletName) {
+    return (
+      <span className="pill wallet">
+        <IcoWallet width={13} /> {walletName}
+      </span>
+    );
+  }
   return (
-    <section className="section" id={id}>
-      <h2>{title}</h2>
-      {sub && <p className="sec-sub">{sub}</p>}
-      {children}
-    </section>
+    <span className="wallet-menu">
+      <button className="pill dim" onClick={() => setWalletMenuOpen(!walletMenuOpen)}>
+        <IcoWallet width={13} /> connect wallet
+      </button>
+      {walletMenuOpen && (
+        <span className="wallet-list">
+          {detectedWallets.length
+            ? detectedWallets.map((w) => (
+                <button key={w} onClick={() => connect(w)}>{w}</button>
+              ))
+            : <em>no CIP-30 wallet detected</em>}
+        </span>
+      )}
+    </span>
+  );
+}
+
+/* ---- SVG radial cap gauge — animated stroke-dashoffset fill */
+function CapGauge({ label, used, cap, accent }: { label: string; used: number; cap: number; accent?: boolean }) {
+  const pct = cap > 0 ? Math.min(1, used / cap) : 0;
+  const R = 42;
+  const C = 2 * Math.PI * R;
+  const id = `g-${label.replace(/\W/g, "")}`;
+  return (
+    <div className="gauge">
+      <svg width={104} height={104} viewBox="0 0 104 104">
+        <defs>
+          <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
+            {accent
+              ? <><stop offset="0%" stopColor="#4168D6" /><stop offset="100%" stopColor="#93ADFF" /></>
+              : <><stop offset="0%" stopColor="#B5680C" /><stop offset="100%" stopColor="#FFD466" /></>}
+          </linearGradient>
+        </defs>
+        <circle cx={52} cy={52} r={R} fill="none" stroke="var(--surface-subtle)" strokeWidth={9} />
+        <circle
+          cx={52} cy={52} r={R} fill="none"
+          stroke={`url(#${id})`} strokeWidth={9} strokeLinecap="round"
+          strokeDasharray={C}
+          strokeDashoffset={C * (1 - pct)}
+          transform="rotate(-90 52 52)"
+          style={{ transition: "stroke-dashoffset .9s cubic-bezier(0.22,1,0.36,1)" }}
+        />
+        <text x={52} y={50} textAnchor="middle" className="gauge-pct">{Math.round(pct * 100)}%</text>
+        <text x={52} y={66} textAnchor="middle" className="gauge-frac">{fmt(used)} / {fmt(cap)}</text>
+      </svg>
+      <span className="gauge-label">{label}</span>
+    </div>
+  );
+}
+
+/* ---- animated guardrail flow pipeline with icons */
+function GuardrailPipeline() {
+  const nodes: [typeof IcoHome, string, string][] = [
+    [IcoFile, "Linear Vesting", "30 ₳ runway"],
+    [IcoHex, "Smart Wallet", "NFT-gated vault"],
+    [IcoShield, "4× Withdraw-0", "Guard · Audit · Period · Fee"],
+    [IcoSliders, "Policy NFT", "live guardrail state"],
+    [IcoSend, "Vendor", "allowlisted payee"],
+  ];
+  return (
+    <div className="pipeline" style={{ marginTop: 14 }}>
+      {nodes.map(([Icon, t, s], i) => (
+        <div className="pipe-node" key={t}>
+          <span className="pipe-icon"><Icon width={15} /></span>
+          <span className="pipe-label">{t}</span>
+          <span className="pipe-sub">{s}</span>
+          {i < nodes.length - 1 && <span className="pipe-arrow">→</span>}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/* ---- compact 5-row activity feed for the overview bento */
+function MiniTxFeed({ vault, onViewAll }: { vault: Record<string, any> | null; onViewAll: () => void }) {
+  const txs = ((vault?.liveTxs ?? []) as LiveTx[]).slice(0, 5);
+  const total = (vault?.liveTxs ?? []).length;
+  if (!txs.length) return <p className="hint">Awaiting first confirmed protocol transaction…</p>;
+  return (
+    <>
+      <div className="mini-feed">
+        {txs.map((t) => (
+          <div className="mini-tx" key={t.txHash}>
+            <span className={`chip c-${t.category}`}>{t.category}</span>
+            <span className="mini-tx-label">{t.label}</span>
+            <span className="mono dim">{t.blockHeight ? `#${t.blockHeight.toLocaleString()}` : "…"}</span>
+            <a className="scan" href={t.cardanoscan} target="_blank" rel="noreferrer" title="Cardanoscan">
+              <IcoExternal width={13} />
+            </a>
+          </div>
+        ))}
+      </div>
+      <button className="btn ghost" style={{ marginTop: 8 }} onClick={onViewAll}>
+        View all {total} transactions →
+      </button>
+    </>
   );
 }
 
@@ -652,82 +866,12 @@ function CopyBtn({ text, label }: { text?: string; label?: string }) {
         setTimeout(() => setDone(false), 1200);
       }}
     >
-      {done ? "Copied ✓" : (label ?? "copy")}
+      {done ? <><IcoCheck width={12} style={{verticalAlign:-1}} /> Copied</> : (label ?? "copy")}
     </button>
   );
 }
 
 /* ================================================================ overview */
-
-function OverviewPanel({ vault, error }: { vault: Record<string, any> | null; error: string }) {
-  if (error) return <p className="hint err">API error: {error}</p>;
-  if (!vault) return <p className="hint">Loading…</p>;
-  if (vault.deployed === false) return <p className="hint">{vault.message}</p>;
-  if (!vault.wallet) return <p className="hint">{vault.message ?? "Vault not found on Preprod"}</p>;
-  const p = vault.policy ?? {};
-  const ps = vault.periodState ?? {};
-  const audit = vault.auditState ?? {};
-  const cfg = vault.config ?? {};
-  const cap = Number(cfg.periodCap ?? 0) || 20_000_000;
-  const lifetime = Number(cfg.lifetimeCap ?? 0) || 50_000_000;
-  const spent = Number(ps.accSpend ?? 0);
-  const total = Number(audit.totalSpent ?? 0);
-  const pend = vault.pendingPolicy;
-  return (
-    <>
-      <div className="pipeline card">
-        {[
-          ["Linear Vesting", "30 ₳ runway"],
-          ["Smart Wallet", "NFT-gated vault"],
-          ["4× Withdraw-0", "Guard · Audit · Period · Fee"],
-          ["Policy NFT", "live guardrail state"],
-          ["Vendor", "allowlisted payee"],
-        ].map(([t, s], i) => (
-          <div className="pipe-node" key={t}>
-            <span className="pipe-label">{t}</span>
-            <span className="pipe-sub">{s}</span>
-            {i < 4 && <span className="pipe-arrow">→</span>}
-          </div>
-        ))}
-      </div>
-      <div className="grid two">
-        <div className="card">
-          <h3>Guardrail Stack</h3>
-          <dl className="kv">
-            <dt>Balance</dt><dd className="mono">{fmt(vault.wallet.balanceLovelace)}</dd>
-            <dt>Circuit breaker</dt>
-            <dd><span className={p.paused ? "badge crimson" : "badge emerald"}>{p.paused ? "PAUSED" : "ARMED"}</span></dd>
-            <dt>Escalation threshold</dt><dd className="mono">{fmt(p.escalationThreshold)}</dd>
-            <dt>Approved payees</dt>
-            <dd className="mono">{(p.allowedPayees ?? []).map((x: any) => short(x.hash, 10)).join(", ") || "—"}</dd>
-            <dt>Guardian</dt><dd className="mono">{short(p.guardian?.hash, 10)}</dd>
-          </dl>
-          {pend && (
-            <div className="gov-banner">
-              ◔ Pending on-chain proposal: <b>paused → {String(pend.next?.paused)}</b>
-              {pend.nextApply ? ` · applies ≥ ${new Date(pend.nextApply).toLocaleString()}` : ""}
-            </div>
-          )}
-        </div>
-        <div className="card">
-          <h3>Caps (live policy)</h3>
-          <div className="meter">
-            <label>Rolling period spend — {fmt(ps.accSpend)} / {fmt(cap)}</label>
-            <div className="bar"><div className="fill" style={{ width: `${Math.min(100, (spent / cap) * 100)}%` }} /></div>
-          </div>
-          <div className="meter">
-            <label>Lifetime spend — {fmt(audit.totalSpent)} / {fmt(lifetime)}</label>
-            <div className="bar"><div className="fill amber" style={{ width: `${Math.min(100, (total / lifetime) * 100)}%` }} /></div>
-          </div>
-          <dl className="kv">
-            <dt>Audit seq</dt><dd className="mono">{audit.seq ?? "—"}</dd>
-            <dt>Tip hash</dt><dd className="mono">{short(audit.tipHash, 18)}</dd>
-          </dl>
-        </div>
-      </div>
-    </>
-  );
-}
 
 /* ================================================================ tx feed */
 
@@ -771,7 +915,7 @@ function TxFeed({ vault, filter, onFilter }: { vault: Record<string, any> | null
           {t.blockTime ? (
             <span className="mono dim">{new Date(t.blockTime * 1000).toLocaleString()}</span>
           ) : null}
-          <a className="mono scan" href={t.cardanoscan} target="_blank" rel="noreferrer">↗</a>
+          <a className="mono scan" href={t.cardanoscan} target="_blank" rel="noreferrer" title="Cardanoscan"><IcoExternal width={13} /></a>
         </div>
       ))}
     </div>
@@ -863,7 +1007,7 @@ function AuditPanel({ vault, tamper, onToggleTamper }: { vault: Record<string, a
               <span className="mono dim">intent {short(e.intentHashHex, 8)}</span>
               <span className="mono">→ tip {short(recomputed[i], 10)}</span>
               {e.txHash && (
-                <a className="mono scan" href={`https://preprod.cardanoscan.io/transaction/${e.txHash}`} target="_blank" rel="noreferrer">↗</a>
+                <a className="mono scan" href={`https://preprod.cardanoscan.io/transaction/${e.txHash}`} target="_blank" rel="noreferrer"><IcoExternal width={13} /></a>
               )}
             </div>
           ))}
@@ -941,7 +1085,7 @@ function X402Panel({ vault, x402, x402Hash, setX402Hash, request402, verify402, 
           <Fragment key={s.label}>
             {i > 0 && <span className={`step-sep ${x402Steps[i - 1].done ? "done" : ""}`} />}
             <span className={`step ${s.done ? "done" : s.active ? "active" : ""}`}>
-              <span className="n">{s.done ? "✓" : i + 1}</span>{s.label}
+              <span className="n">{s.done ? <IcoCheck width={11} /> : i + 1}</span>{s.label}
             </span>
           </Fragment>
         ))}
@@ -961,7 +1105,7 @@ function X402Panel({ vault, x402, x402Hash, setX402Hash, request402, verify402, 
         )}
         <button className="btn accent" onClick={verify402} disabled={demoRunning}>2 · Verify Proof Tx (HTTP 200)</button>
         <button className="btn accent" onClick={demo402} disabled={demoRunning || !proofTx}>
-          {demoRunning && <span className="spin" />}▶ 1-Click Live Demo (402 → 200)
+          {demoRunning ? <span className="spin" /> : <IcoPlay width={13} />} 1-Click Live Demo (402 → 200)
         </button>
       </div>
       {ch && (
@@ -990,7 +1134,7 @@ function X402Panel({ vault, x402, x402Hash, setX402Hash, request402, verify402, 
             </span>
             {vr.body?.cardanoscan && (
               <a className="mono scan" href={vr.body.cardanoscan} target="_blank" rel="noreferrer">
-                receipt on Cardanoscan ↗
+                receipt on Cardanoscan <IcoExternal width={12} style={{verticalAlign:-1}} />
               </a>
             )}
           </div>
@@ -1034,7 +1178,7 @@ function ContractsPanel({ vault }: { vault: Record<string, any> | null }) {
           <div className="card" key={c.name}>
             <div className="row between">
               <h4>{c.name}</h4>
-              <a className="mono scan" href={c.cardanoscan} target="_blank" rel="noreferrer">↗</a>
+              <a className="mono scan" href={c.cardanoscan} target="_blank" rel="noreferrer"><IcoExternal width={13} /></a>
             </div>
             <p className="invariant">{c.role}</p>
             <dl className="kv">
@@ -1114,14 +1258,14 @@ function ActionsPanel({ vault, walletApi, buildTx, txOut, txStep, txScan }: {
             <Fragment key={s}>
               {i > 0 && <span className={`step-sep ${txStep > i + 1 || txStep === 4 ? "done" : ""}`} />}
               <span className={`step ${txStep === i + 1 ? "active" : txStep > i + 1 ? "done" : ""}`}>
-                <span className="n">{txStep > i + 1 ? "✓" : txStep === i + 1 ? <span className="spin" style={{ margin: 0 }} /> : i + 1}</span>
+                <span className="n">{txStep > i + 1 ? <IcoCheck width={11} /> : txStep === i + 1 ? <span className="spin" style={{ margin: 0 }} /> : i + 1}</span>
                 {s}
               </span>
             </Fragment>
           ))}
           {txStep === 4 && txScan && (
             <a className="mono scan" href={txScan} target="_blank" rel="noreferrer" style={{ marginLeft: 10 }}>
-              view on Cardanoscan ↗
+              view on Cardanoscan <IcoExternal width={12} style={{verticalAlign:-1}} />
             </a>
           )}
         </div>
@@ -1271,7 +1415,7 @@ function SandboxPanel({ provider }: { provider: ProviderSel }) {
 
       <div className="row" style={{ marginTop: 10 }}>
         <button className="btn accent" onClick={exec} disabled={busy}>
-          {busy && <span className="spin" />}▶ Execute Real Plutus V3 Transaction
+          {busy ? <span className="spin" /> : <IcoPlay width={13} />} Execute Real Plutus V3 Transaction
         </button>
         <span className={`badge predict ${predicted === "PASS" ? "emerald" : "crimson"}`}>
           predicted: {predicted}

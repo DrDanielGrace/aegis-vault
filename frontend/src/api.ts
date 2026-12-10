@@ -19,9 +19,29 @@ function headers(sel?: ProviderSel): Record<string, string> {
   };
 }
 
+/* Global in-flight counter — drives the fixed top progress bar. */
+type PendingListener = (n: number) => void;
+let pendingN = 0;
+const pendingListeners = new Set<PendingListener>();
+export const onPending = (l: PendingListener) => {
+  pendingListeners.add(l);
+  return () => {
+    pendingListeners.delete(l);
+  };
+};
+export const pending = (d: number) => {
+  pendingN = Math.max(0, pendingN + d);
+  for (const l of pendingListeners) l(pendingN);
+};
+
 export async function apiGet<T>(path: string, sel?: ProviderSel): Promise<T> {
-  const r = await fetch(`${API_BASE}${path}`, { headers: headers(sel) });
-  return (await r.json()) as T;
+  pending(1);
+  try {
+    const r = await fetch(`${API_BASE}${path}`, { headers: headers(sel) });
+    return (await r.json()) as T;
+  } finally {
+    pending(-1);
+  }
 }
 
 export async function apiPost<T>(
@@ -29,12 +49,17 @@ export async function apiPost<T>(
   body: unknown,
   sel?: ProviderSel,
 ): Promise<T> {
-  const r = await fetch(`${API_BASE}${path}`, {
-    method: "POST",
-    headers: { "content-type": "application/json", ...headers(sel) },
-    body: JSON.stringify(body),
-  });
-  return (await r.json()) as T;
+  pending(1);
+  try {
+    const r = await fetch(`${API_BASE}${path}`, {
+      method: "POST",
+      headers: { "content-type": "application/json", ...headers(sel) },
+      body: JSON.stringify(body),
+    });
+    return (await r.json()) as T;
+  } finally {
+    pending(-1);
+  }
 }
 
 export interface ScenarioMeta {
