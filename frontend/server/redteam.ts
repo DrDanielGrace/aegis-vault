@@ -11,6 +11,8 @@ import {
   serializeData,
   spend,
 } from "@meshsdk/core";
+import { blake2b } from "@noble/hashes/blake2b";
+import { bytesToHex } from "@noble/hashes/utils";
 import {
   settingsDatumToData,
   spendingPeriodStateToData,
@@ -457,4 +459,159 @@ export async function runRedTeam(scenario: string): Promise<RedTeamResult[]> {
     out.push(await runScenario(n));
   }
   return out;
+}
+
+/* ==================== custom "Try to Break AegisVault" sandbox ============ */
+
+export interface SandboxParams {
+  amountAda: number;
+  payeeMode: "vendor" | "attacker" | "change_siphon";
+  guardianCoSign: boolean;
+  circuitBreakerPaused: boolean;
+  intentMemo: string;
+}
+
+export interface SandboxResult {
+  verdict: "PASS" | "BLOCKED ON-CHAIN";
+  reason: string;
+  invariant: string;
+  enforcingScript?: string;
+  enforcingValidator?: string;
+  intentHashHex: string;
+  amountLovelace: string;
+  exUnits?: ExUnitReport[];
+  txBytes?: number;
+  ms: number;
+  audit?: { seq: number; tipHash: string; totalSpent: string };
+}
+
+/** Map a failing 56-hex script hash back to its validator name. */
+function validatorOf(hash: string | undefined, world: SimWorld): string | undefined {
+  if (!hash) return undefined;
+  return Object.entries(world.hashes).find(([, h]) => h === hash)?.[0];
+}
+
+function sandboxReason(
+  p: SandboxParams,
+  amountAda: number,
+  enforcingValidator: string | undefined,
+  error: string,
+): string {
+  if (enforcingValidator === "periodLimit") {
+    return `Rolling 20 ₳/hour period cap — this ${amountAda} ₳ spend exceeds what the vault may release in one period.`;
+  }
+  if (enforcingValidator === "feeCap") {
+    return "Transaction fee exceeds the 5 ₳ on-chain fee cap.";
+  }
+  if (enforcingValidator === "audit") {
+    return "Audit chain broken — the Blake2b-256 tip didn't chain from the previous entry (or the 50 ₳ lifetime cap was hit).";
+  }
+  if (enforcingValidator === "guard" || enforcingValidator === "policy") {
+    if (p.circuitBreakerPaused) {
+      return "Circuit breaker is PAUSED — the guardian's EmergencyPause rejects every vault spend until a timelocked unpause applies.";
+    }
+    if (p.payeeMode === "attacker") {
+      return "Payee is not on the confirmation-of-payee allowlist — a credential outside allowed_payees can never net-gain.";
+    }
+    if (p.payeeMode === "change_siphon") {
+      return "Change-disguised siphon — the attacker nets positive lovelace across the transaction, and net-outflow accounting rejects it.";
+    }
+    if (amountAda >= 10 && !p.guardianCoSign) {
+      return "Above the 10 ₳ escalation threshold the guard requires the guardian's co-signature.";
+    }
+    return "aegis_guard_spender rejected the spend — a guardrail invariant failed.";
+  }
+  return error || "script evaluation failed";
+}
+
+/** Patch the sim world's policy UTxO into the paused state (as if the
+ *  guardian's 0-delay EmergencyPause already landed). */
+function pauseWorld(w: SimWorld): void {
+  w.policy = { ...w.policy, paused: true };
+  w.policyUtxo = {
+    ...w.policyUtxo,
+    output: {
+      ...w.policyUtxo.output,
+      plutusData: serializeData(
+        settingsDatumToData({
+          current: aegisPolicyToData(w.policy),
+          next: null,
+          nextApply: null,
+        }),
+        "Mesh",
+      ),
+    },
+  };
+}
+
+export async function runCustomSandbox(p: SandboxParams): Promise<SandboxResult> {
+  const amountAda = Math.min(30, Math.max(1, Math.round(Number(p.amountAda) || 1)));
+  const amount = BigInt(amountAda) * 1_000_000n;
+  const intentHashHex = bytesToHex(
+    blake2b(new TextEncoder().encode(p.intentMemo || "aegis:sandbox"), {
+      dkLen: 32,
+    }),
+  );
+  const world = createWorld();
+  const t0 = Date.now();
+  if (p.circuitBreakerPaused) pauseWorld(world);
+
+  const payeeMode = p.payeeMode ?? "vendor";
+  const extra: PartEntry[] =
+    payeeMode === "change_siphon"
+      ? [
+          spend.pubKey({ utxo: world.attackerUtxo }),
+          output({
+            address: ADDRS.attacker,
+            value: [{ unit: "lovelace", quantity: (amount + 1_000_000n).toString() }],
+          }),
+        ]
+      : [];
+
+  const parts = spendParts(world, {
+    payoutLovelace: amount,
+    payoutAddress: payeeMode === "attacker" ? ADDRS.attacker : ADDRS.vendor,
+    intentHashHex,
+    guardian: p.guardianCoSign,
+    extra,
+  });
+
+  const invariant = `custom sandbox — ${amountAda} ₳ to ${payeeMode === "attacker" ? "unapproved attacker" : "approved vendor"}${payeeMode === "change_siphon" ? " + attacker change" : ""}${p.guardianCoSign ? " · guardian co-sign" : ""}${p.circuitBreakerPaused ? " · breaker paused" : ""}`;
+
+  try {
+    const { tx, exUnits } = await evaluate(world, parts);
+    return {
+      verdict: "PASS",
+      reason: `Every withdraw-0 guardrail evaluated True — ${amountAda} ₳ released to the ${payeeMode === "attacker" ? "attacker(!)" : "vendor"} with a chained audit entry.`,
+      invariant,
+      intentHashHex,
+      amountLovelace: amount.toString(),
+      exUnits,
+      txBytes: tx.length / 2,
+      ms: Date.now() - t0,
+      audit: {
+        seq: world.auditState.seq + 1,
+        tipHash: computeAuditTipHex(world.auditState.tipHash, intentHashHex, amount),
+        totalSpent: String(world.auditState.totalSpent + amount),
+      },
+    };
+  } catch (err) {
+    const { error, enforcingScript } = describeFailure(err);
+    const enforcingValidator = validatorOf(enforcingScript, world);
+    return {
+      verdict: "BLOCKED ON-CHAIN",
+      reason: sandboxReason(
+        { ...p, payeeMode },
+        amountAda,
+        enforcingValidator,
+        error,
+      ),
+      invariant,
+      enforcingScript,
+      enforcingValidator,
+      intentHashHex,
+      amountLovelace: amount.toString(),
+      ms: Date.now() - t0,
+    };
+  }
 }

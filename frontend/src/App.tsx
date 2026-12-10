@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { blake2b } from "@noble/hashes/blake2b";
 import { bytesToHex, hexToBytes } from "@noble/hashes/utils";
 import {
@@ -41,12 +41,26 @@ type CardanoNs = Record<
 >;
 const cardanoNs = () => (window as unknown as { cardano?: CardanoNs }).cardano ?? {};
 
+/* ---------------- toasts — module-level bus so any component can fire one */
+type Toast = { id: number; msg: string; kind: "ok" | "err" | "info" };
+let toastFire: (msg: string, kind?: Toast["kind"]) => void = () => {};
+const toast = (msg: string, kind: Toast["kind"] = "ok") => toastFire(msg, kind);
+
+/** Condense a raw evaluator trace into a human-readable one-liner. */
+function cleanErr(e: string): string {
+  const m = e.match(/name:\s*"?([A-Za-z_]+)"?/);
+  if (m) return `Guardrail rejected — ${m[1]} evaluated to False`;
+  const s = e.replace(/\s+/g, " ").trim();
+  return s.length > 140 ? s.slice(0, 140) + "…" : s;
+}
+
 const NAV = [
   { id: "overview", label: "Overview" },
   { id: "feed", label: "Live Tx Feed" },
   { id: "redteam", label: "Red-Team Lab" },
   { id: "audit", label: "Audit & Vesting" },
   { id: "x402", label: "x402 Gateway" },
+  { id: "devx", label: "DevX SDK" },
   { id: "contracts", label: "Contracts" },
   { id: "actions", label: "CIP-30 Actions" },
 ];
@@ -74,7 +88,23 @@ export function App() {
   const [now, setNow] = useState(Date.now());
   const [feedFilter, setFeedFilter] = useState("all");
   const [activeSection, setActiveSection] = useState("overview");
+  const [toasts, setToasts] = useState<Toast[]>([]);
+  const [syncing, setSyncing] = useState(false);
+  const [txStep, setTxStep] = useState(0);
+  const [txScan, setTxScan] = useState("");
+  const [x402Demo, setX402Demo] = useState(false);
   const autoRan = useRef(false);
+
+  useEffect(() => {
+    toastFire = (msg, kind = "ok") => {
+      const id = Date.now() + Math.random();
+      setToasts((t) => [...t, { id, msg, kind }]);
+      setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 2400);
+    };
+    return () => {
+      toastFire = () => {};
+    };
+  }, []);
 
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
@@ -84,13 +114,23 @@ export function App() {
   const refresh = useCallback(async (sel: ProviderSel = provider) => {
     try {
       setHealth(await apiGet("/api/health", sel));
-      setVault(await apiGet("/api/vault/state", sel));
+      const v = (await apiGet("/api/vault/state", sel)) as Record<string, any>;
+      setVault(v);
       setSyncedAt(Date.now());
       setVaultErr("");
+      return v;
     } catch (e) {
       setVaultErr(String(e));
+      return null;
     }
   }, [provider]);
+
+  const syncNow = async () => {
+    setSyncing(true);
+    const v = await refresh();
+    setSyncing(false);
+    if (v?.chainTip) toast(`Synced · Preprod block #${v.chainTip.height.toLocaleString()}`);
+  };
 
   const runScenario = useCallback(async (name: string) => {
     setRunning((r) => ({ ...r, [name]: true }));
@@ -171,32 +211,66 @@ export function App() {
     setX402((x) => ({ ...x, challenge: { status: r.status, headers: r.headers.get("x-payment-required"), body } }));
   };
 
-  const verify402 = async () => {
+  const verify402 = async (hashOverride?: string) => {
+    const hash = (hashOverride ?? x402Hash).trim();
     const r = await fetch(
-      `${API_BASE}/api/x402/intelligence?txHash=${encodeURIComponent(x402Hash.trim())}`,
+      `${API_BASE}/api/x402/intelligence?txHash=${encodeURIComponent(hash)}`,
       { headers: headers(provider) },
     );
     const body = await r.json();
     setX402((x) => ({ ...x, verify: { status: r.status, body } }));
   };
 
-  const buildTx = async (action: string, extra?: Record<string, string>) => {
-    setTxOut(`building ${action}…`);
-    const out = await apiPost<Record<string, unknown>>(
-      "/api/tx/build",
-      { action, walletAddress: walletAddr, ...extra },
-      provider,
-    );
-    if (out.unsignedTx && walletApi) {
-      try {
-        const signed = await walletApi.signTx(String(out.unsignedTx), true);
-        const hash = await walletApi.submitTx(signed);
-        setTxOut(`submitted → ${hash}`);
-      } catch (e) {
-        setTxOut(`sign/submit failed: ${e}`);
+  /* One click: real HTTP 402 challenge → real Preprod proof tx → HTTP 200. */
+  const demo402 = async () => {
+    setX402Demo(true);
+    setX402((x) => ({ ...x, challenge: undefined, verify: undefined }));
+    try {
+      await request402();
+      const proof = vault?.autonomousProofTx as string | undefined;
+      if (proof) {
+        setX402Hash(proof);
+        await verify402(proof);
       }
-    } else {
-      setTxOut(JSON.stringify(out).slice(0, 400));
+      toast("x402 flow complete — 402 challenge → verified on Preprod");
+    } finally {
+      setX402Demo(false);
+    }
+  };
+
+  const buildTx = async (action: string, extra?: Record<string, string>) => {
+    setTxStep(1);
+    setTxScan("");
+    setTxOut(`building ${action}…`);
+    try {
+      const out = await apiPost<Record<string, unknown>>(
+        "/api/tx/build",
+        { action, walletAddress: walletAddr, ...extra },
+        provider,
+      );
+      if (out.unsignedTx && walletApi) {
+        try {
+          setTxStep(2);
+          const signed = await walletApi.signTx(String(out.unsignedTx), true);
+          setTxStep(3);
+          const hash = await walletApi.submitTx(signed);
+          setTxStep(4);
+          setTxScan(`https://preprod.cardanoscan.io/transaction/${hash}`);
+          setTxOut(`submitted → ${hash}`);
+          toast("Transaction submitted to Preprod");
+        } catch (e) {
+          setTxStep(0);
+          setTxOut(`sign/submit failed: ${e}`);
+          toast("Wallet sign/submit failed", "err");
+        }
+      } else {
+        setTxStep(0);
+        setTxOut(JSON.stringify(out).slice(0, 400));
+      }
+    } catch (e) {
+      setTxStep(0);
+      setTxOut(String(e));
+      toast("Transaction build failed", "err");
     }
   };
 
@@ -287,7 +361,9 @@ export function App() {
                 {syncedAgo != null ? ` · Synced ${syncedAgo}s ago` : ""}
               </span>
             )}
-            <button className="pill dim" onClick={() => refresh()}>sync now</button>
+            <button className="pill dim" onClick={syncNow} disabled={syncing}>
+              {syncing && <span className="spin" />}{syncing ? "syncing…" : "sync now"}
+            </button>
             <button className="pill dim" onClick={() => setAutoSync(!autoSync)}>
               auto-sync {autoSync ? "on" : "off"}
             </button>
@@ -347,15 +423,27 @@ export function App() {
             </div>
           </div>
 
-          <Section title="Overview — Guardrail Stack" id="overview">
+          <Section
+            title="Overview — Guardrail Stack"
+            id="overview"
+            sub="The full pipeline every agent payment travels through — from vested runway to allowlisted vendor, with every guardrail evaluated on-chain."
+          >
             <OverviewPanel vault={vault} error={vaultErr} />
           </Section>
 
-          <Section title="Live Preprod Protocol Transactions" id="feed">
+          <Section
+            title="Live Preprod Protocol Transactions"
+            id="feed"
+            sub="Every real transaction the deployed validators have processed on Cardano Preprod — deploys, vesting claims, autonomous spends and security events."
+          >
             <TxFeed vault={vault} filter={feedFilter} onFilter={setFeedFilter} />
           </Section>
 
-          <Section title="Plutus V3 Red-Team Lab" id="redteam">
+          <Section
+            title="Plutus V3 Red-Team Lab"
+            id="redteam"
+            sub="Attack the vault yourself in the sandbox below, or replay the 7-scenario gauntlet — every verdict is real compiled Plutus V3 script execution, not a simulation."
+          >
             <div className={`scoreboard ${proofCount === 7 ? "win" : ""}`}>
               {proofCount === 7 ? (
                 <>
@@ -378,6 +466,13 @@ export function App() {
                 {running.all ? "Running…" : "▶ Re-Run All 7"}
               </button>
             </div>
+            {running.all && (
+              <>
+                <div className="shimmer" />
+                <p className="eval-note">Evaluating real Plutus V3…</p>
+              </>
+            )}
+            <SandboxPanel provider={provider} />
             <div className="grid cards">
               {(health?.scenarioMeta ?? []).map((m) => (
                 <ScenarioCard
@@ -391,31 +486,59 @@ export function App() {
             </div>
           </Section>
 
-          <Section title="Cryptographic Audit Chain & Vesting Runway" id="audit">
+          <Section
+            title="Cryptographic Audit Chain & Vesting Runway"
+            id="audit"
+            sub="Your browser recomputes the Blake2b-256 audit chain and compares it against the live on-chain datum — plus the vesting schedule funding this vault."
+          >
             <AuditPanel vault={vault} tamper={tamper} onToggleTamper={() => setTamper(!tamper)} />
           </Section>
 
-          <Section title="x402 — AI Agent Payment Gateway (HTTP 402)" id="x402">
+          <Section
+            title="x402 — AI Agent Payment Gateway (HTTP 402)"
+            id="x402"
+            sub="A paywalled API that only unlocks when a real, vault-approved payment tx is verified on Cardano Preprod — the machine-commerce loop end to end."
+          >
             <X402Panel
               vault={vault}
               x402={x402}
               x402Hash={x402Hash}
               setX402Hash={setX402Hash}
               request402={request402}
-              verify402={verify402}
+              verify402={() => verify402()}
+              demo402={demo402}
+              demoRunning={x402Demo}
             />
           </Section>
 
-          <Section title="Deployed Contracts — Cardano Preprod" id="contracts">
+          <Section
+            title="DevX Quickstart & AI Agent SDK"
+            id="devx"
+            sub="Three ways to build on the live deployment — a MeshJS snippet, a 3-second curl test, and an MCP tool manifest for autonomous agents."
+          >
+            <DevXPanel />
+          </Section>
+
+          <Section
+            title="Deployed Contracts — Cardano Preprod"
+            id="contracts"
+            sub="All 8 live contracts deployed 9/9 on Preprod — copy an address or script hash, or open any of them on Cardanoscan."
+          >
             <ContractsPanel vault={vault} />
           </Section>
 
-          <Section title="CIP-30 Wallet Actions" id="actions">
+          <Section
+            title="CIP-30 Wallet Actions"
+            id="actions"
+            sub="Connect a Preprod wallet to build, sign and submit real transactions against the deployed vault — deposits, agent spends, guardian pause and vesting claims."
+          >
             <ActionsPanel
               vault={vault}
               walletApi={walletApi}
               buildTx={buildTx}
               txOut={txOut}
+              txStep={txStep}
+              txScan={txScan}
             />
           </Section>
         </main>
@@ -470,6 +593,7 @@ export function App() {
                 onClick={async () => {
                   setDrawerOpen(false);
                   await refresh(provider);
+                  toast(`Provider applied — ${provider.kind || "server default"}`);
                 }}
               >
                 Apply
@@ -480,6 +604,7 @@ export function App() {
                   setProvider({ kind: "", key: "", url: "" });
                   setDrawerOpen(false);
                   await refresh({ kind: "", key: "", url: "" });
+                  toast("Provider reset to server default", "info");
                 }}
               >
                 Reset to server default
@@ -488,6 +613,13 @@ export function App() {
           </section>
         </>
       )}
+
+      {/* ------------------------------------------------ toasts */}
+      <div className="cg-toasts">
+        {toasts.map((t) => (
+          <div key={t.id} className={`toast ${t.kind === "info" ? "" : t.kind}`}>{t.msg}</div>
+        ))}
+      </div>
     </div>
   );
 }
@@ -497,10 +629,11 @@ function headers(sel?: ProviderSel): Record<string, string> {
   return { "x-provider-kind": sel.kind, "x-provider-key": sel.key, "x-provider-url": sel.url };
 }
 
-function Section({ title, id, children }: { title: string; id: string; children: React.ReactNode }) {
+function Section({ title, id, sub, children }: { title: string; id: string; sub?: string; children: React.ReactNode }) {
   return (
     <section className="section" id={id}>
       <h2>{title}</h2>
+      {sub && <p className="sec-sub">{sub}</p>}
       {children}
     </section>
   );
@@ -515,6 +648,7 @@ function CopyBtn({ text, label }: { text?: string; label?: string }) {
       onClick={() => {
         navigator.clipboard?.writeText(text);
         setDone(true);
+        toast(`Copied ${label ?? "value"} to clipboard`);
         setTimeout(() => setDone(false), 1200);
       }}
     >
@@ -651,7 +785,7 @@ function ScenarioCard({ meta, r, running, onRun }: { meta: ScenarioMeta; r?: Red
   const cpu = r?.exUnits?.reduce((a, e) => a + e.cpu, 0);
   const mem = r?.exUnits?.reduce((a, e) => a + e.mem, 0);
   return (
-    <div className="card scenario">
+    <div className={`card scenario ${running ? "is-evaluating" : ""}`}>
       <div className="row between">
         <span className={`chip ${meta.category === "happy" ? "c-spend" : "c-security"}`}>
           {meta.category === "happy" ? "HAPPY PATH" : "RED-TEAM ATTACK"}
@@ -661,7 +795,12 @@ function ScenarioCard({ meta, r, running, onRun }: { meta: ScenarioMeta; r?: Red
       <p className="title">{meta.title}</p>
       <p className="invariant">{meta.summary}</p>
       <p className="mono small"><span className="chip c-deploy">{meta.validator}</span></p>
-      {!r && running && <p className="mono small dim">…running real script evaluation</p>}
+      {running && (
+        <>
+          <div className="shimmer" />
+          <p className="eval-note">Evaluating real Plutus V3…</p>
+        </>
+      )}
       {r?.exUnits && (
         <p className="mono small">
           cpu {(cpu! / 1e6).toFixed(1)}M · mem {(mem! / 1e3).toFixed(0)}K
@@ -672,7 +811,14 @@ function ScenarioCard({ meta, r, running, onRun }: { meta: ScenarioMeta; r?: Red
         <p key={i} className="mono small">↳ {ph.name}: {ph.verdict}</p>
       ))}
       {r?.enforcingScript && <p className="mono small">enforcer: {r.enforcingScript}</p>}
-      {r?.error && <p className="mono small err">{r.error}</p>}
+      {r?.error && (
+        <>
+          <p className="small err">{cleanErr(r.error)}</p>
+          <details><summary className="mono small dim">raw evaluator trace</summary>
+            <pre className="code" style={{ fontSize: 10.5 }}>{r.error}</pre>
+          </details>
+        </>
+      )}
       {r?.audit && <p className="mono small">audit seq={r.audit.seq} tip={short(r.audit.tipHash, 16)} spent={fmt(r.audit.totalSpent)}</p>}
       <button className="btn ghost" onClick={onRun} disabled={running}>{running ? "evaluating…" : "re-run"}</button>
     </div>
@@ -770,21 +916,38 @@ function AuditPanel({ vault, tamper, onToggleTamper }: { vault: Record<string, a
 
 /* ================================================================ x402 */
 
-function X402Panel({ vault, x402, x402Hash, setX402Hash, request402, verify402 }: {
+function X402Panel({ vault, x402, x402Hash, setX402Hash, request402, verify402, demo402, demoRunning }: {
   vault: Record<string, any> | null;
   x402: { challenge?: any; verify?: any };
   x402Hash: string;
   setX402Hash: (v: string) => void;
   request402: () => void;
   verify402: () => void;
+  demo402: () => void;
+  demoRunning: boolean;
 }) {
   const ch = x402.challenge?.body?.challenge;
   const vr = x402.verify;
   const proofTx = vault?.autonomousProofTx as string | undefined;
+  const x402Steps = [
+    { label: "Request 402 Challenge", done: !!x402.challenge, active: demoRunning && !x402.challenge },
+    { label: "Attach Preprod Proof Tx", done: !!vr, active: !!x402.challenge && !vr && (!!x402Hash || demoRunning) },
+    { label: "On-Chain Verified (HTTP 200)", done: vr?.status === 200, active: !!vr && vr.status !== 200 },
+  ];
   return (
     <>
+      <div className="steps">
+        {x402Steps.map((s, i) => (
+          <Fragment key={s.label}>
+            {i > 0 && <span className={`step-sep ${x402Steps[i - 1].done ? "done" : ""}`} />}
+            <span className={`step ${s.done ? "done" : s.active ? "active" : ""}`}>
+              <span className="n">{s.done ? "✓" : i + 1}</span>{s.label}
+            </span>
+          </Fragment>
+        ))}
+      </div>
       <div className="row">
-        <button className="btn" onClick={request402}>1 · Request Protected Feed (HTTP 402)</button>
+        <button className="btn" onClick={request402} disabled={demoRunning}>1 · Request Protected Feed (HTTP 402)</button>
         <input
           className="grow mono"
           placeholder="preprod txHash to verify (payment proof)"
@@ -796,7 +959,10 @@ function X402Panel({ vault, x402, x402Hash, setX402Hash, request402, verify402 }
             Load live proof ({short(proofTx, 10)})
           </button>
         )}
-        <button className="btn accent" onClick={verify402}>2 · Verify Proof Tx (HTTP 200)</button>
+        <button className="btn accent" onClick={verify402} disabled={demoRunning}>2 · Verify Proof Tx (HTTP 200)</button>
+        <button className="btn accent" onClick={demo402} disabled={demoRunning || !proofTx}>
+          {demoRunning && <span className="spin" />}▶ 1-Click Live Demo (402 → 200)
+        </button>
       </div>
       {ch && (
         <div className="card block x402-card">
@@ -861,7 +1027,7 @@ function ContractsPanel({ vault }: { vault: Record<string, any> | null }) {
   const contracts = (vault?.contracts ?? []) as ContractEntry[];
   if (!contracts.length) return <p className="hint">Deploy first with `just deploy-preprod`.</p>;
   return (
-    <div className="grid cards">
+    <div className="cgrid">
       {contracts.map((c) => {
         const id = c.address ?? c.stakeAddress ?? "";
         return (
@@ -887,11 +1053,13 @@ function ContractsPanel({ vault }: { vault: Record<string, any> | null }) {
 
 /* ================================================================ CIP-30 */
 
-function ActionsPanel({ vault, walletApi, buildTx, txOut }: {
+function ActionsPanel({ vault, walletApi, buildTx, txOut, txStep, txScan }: {
   vault: Record<string, any> | null;
   walletApi: WalletApi | null;
   buildTx: (action: string, extra?: Record<string, string>) => void;
   txOut: string;
+  txStep: number;
+  txScan: string;
 }) {
   const [depAmt, setDepAmt] = useState("2");
   const [spendAmt, setSpendAmt] = useState("4");
@@ -940,7 +1108,300 @@ function ActionsPanel({ vault, walletApi, buildTx, txOut }: {
         <button className="btn" onClick={() => buildTx("emergencyPause")}>Guardian EmergencyPause</button>
         <button className="btn" onClick={() => buildTx("atomicVestingClaim")}>Atomic Vesting Claim → Vault</button>
       </div>
+      {txStep > 0 && (
+        <div className="steps" style={{ marginTop: 14 }}>
+          {["Building Plutus V3 Tx", "Sign in Wallet", "Broadcasting to Preprod", "Submitted ✓"].map((s, i) => (
+            <Fragment key={s}>
+              {i > 0 && <span className={`step-sep ${txStep > i + 1 || txStep === 4 ? "done" : ""}`} />}
+              <span className={`step ${txStep === i + 1 ? "active" : txStep > i + 1 ? "done" : ""}`}>
+                <span className="n">{txStep > i + 1 ? "✓" : txStep === i + 1 ? <span className="spin" style={{ margin: 0 }} /> : i + 1}</span>
+                {s}
+              </span>
+            </Fragment>
+          ))}
+          {txStep === 4 && txScan && (
+            <a className="mono scan" href={txScan} target="_blank" rel="noreferrer" style={{ marginLeft: 10 }}>
+              view on Cardanoscan ↗
+            </a>
+          )}
+        </div>
+      )}
       {txOut && <pre className="code block">{txOut}</pre>}
     </>
+  );
+}
+
+/* ================================================================ sandbox */
+
+type SandboxResult = {
+  verdict: "PASS" | "BLOCKED ON-CHAIN";
+  reason: string;
+  invariant: string;
+  enforcingScript?: string;
+  enforcingValidator?: string;
+  intentHashHex: string;
+  amountLovelace: string;
+  exUnits?: { tag: string; index: number; mem: number; cpu: number }[];
+  txBytes?: number;
+  ms: number;
+  audit?: { seq: number; tipHash: string; totalSpent: string };
+};
+
+function SandboxPanel({ provider }: { provider: ProviderSel }) {
+  const [amt, setAmt] = useState(5);
+  const [payee, setPayee] = useState<"vendor" | "attacker" | "change_siphon">("vendor");
+  const [guardian, setGuardian] = useState(false);
+  const [paused, setPaused] = useState(false);
+  const [memo, setMemo] = useState("Pay x402 Cardano risk oracle invoice #42");
+  const [res, setRes] = useState<SandboxResult | null>(null);
+  const [busy, setBusy] = useState(false);
+  const intentPreview = useMemo(() => intentOfLabel(memo || "aegis:sandbox"), [memo]);
+
+  // Live zone — autonomous < 10 ₳, escalation ≥ 10 ₳, period-cap breach > 20 ₳.
+  const zone = amt < 10 ? "auto" : amt <= 20 ? "esc" : "cap";
+  const zoneColor = { auto: "var(--ok)", esc: "var(--gold)", cap: "var(--danger)" }[zone];
+  const zoneLabel = {
+    auto: "AUTONOMOUS ZONE",
+    esc: "ESCALATION ZONE — needs guardian",
+    cap: "PERIOD CAP BREACH",
+  }[zone];
+
+  // Local optimistic prediction — mirrors the on-chain invariant ordering.
+  const predicted =
+    paused || payee !== "vendor" || amt > 20 || (amt >= 10 && !guardian)
+      ? "BLOCKED ON-CHAIN"
+      : "PASS";
+
+  const exec = async () => {
+    setBusy(true);
+    try {
+      const out = await apiPost<{ result: SandboxResult }>(
+        "/api/redteam/custom",
+        {
+          amountAda: amt,
+          payeeMode: payee,
+          guardianCoSign: guardian,
+          circuitBreakerPaused: paused,
+          intentMemo: memo,
+        },
+        provider,
+      );
+      setRes(out.result);
+      toast(
+        out.result.verdict === "PASS"
+          ? `Plutus V3 PASS — ${amt} ₳ released to vendor`
+          : `BLOCKED ON-CHAIN by ${out.result.enforcingValidator ?? "the guardrails"}`,
+        out.result.verdict === "PASS" ? "ok" : "err",
+      );
+    } catch (e) {
+      toast(`Sandbox error: ${e}`, "err");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div
+      className="card sandbox"
+      style={{ marginBottom: 18, ["--zone" as string]: zoneColor }}
+    >
+      <div className="sandbox-head">
+        <h3>Interactive Plutus V3 Sandbox — Try to Break the Vault</h3>
+        <span
+          className="badge zone-badge"
+          style={{
+            color: zoneColor,
+            borderColor: zoneColor,
+            background: "transparent",
+          }}
+        >
+          {zoneLabel}
+        </span>
+      </div>
+      <p className="hint">
+        Every run builds a real Cardano transaction and evaluates it through the actual
+        compiled validators. Dial up an attack and watch the on-chain guardrails fire.
+      </p>
+
+      <div className="slider-row">
+        <input
+          type="range" min={1} max={30} step={1} value={amt}
+          onChange={(e) => setAmt(Number(e.target.value))}
+        />
+        <span className="amt-readout" style={{ color: zoneColor }}>{amt} ₳</span>
+      </div>
+      <div className="marker-row">
+        <span className="mk" style={{ left: "32%" }}>▲ 10 ₳ escalation</span>
+        <span className="mk2" style={{ left: "66%" }}>▲ 20 ₳ period cap</span>
+      </div>
+
+      <div className="sb-grid">
+        <div className="sb-field">
+          <label>Destination</label>
+          <div className="seg">
+            {([
+              ["vendor", "Approved Vendor"],
+              ["attacker", "Unapproved Attacker"],
+              ["change_siphon", "Fee-Payer Change Siphon"],
+            ] as const).map(([id, label]) => (
+              <button key={id} className={`btn ${payee === id ? "on" : ""}`} onClick={() => setPayee(id)}>
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="sb-field">
+          <label>Context</label>
+          <div className="seg">
+            <button className={`btn ${guardian ? "on" : ""}`} onClick={() => setGuardian(!guardian)}>
+              Guardian Co-Sign {guardian ? "ON" : "OFF"}
+            </button>
+            <button className={`btn ${paused ? "on" : ""}`} onClick={() => setPaused(!paused)}>
+              Circuit Breaker {paused ? "PAUSED" : "ARMED"}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div className="sb-field">
+        <label>Agent Intent Memo</label>
+        <input className="grow" style={{ width: "100%" }} value={memo} onChange={(e) => setMemo(e.target.value)} />
+        <p className="mono small" style={{ marginTop: 6 }}>blake2b₂₅₆: {intentPreview}</p>
+      </div>
+
+      <div className="row" style={{ marginTop: 10 }}>
+        <button className="btn accent" onClick={exec} disabled={busy}>
+          {busy && <span className="spin" />}▶ Execute Real Plutus V3 Transaction
+        </button>
+        <span className={`badge predict ${predicted === "PASS" ? "emerald" : "crimson"}`}>
+          predicted: {predicted}
+        </span>
+      </div>
+
+      {busy && <div className="shimmer" />}
+      {res && (
+        <div
+          className={`card block sb-result ${res.verdict === "PASS" ? "pass" : "blocked"}`}
+          style={{ background: "var(--bg-deep)" }}
+        >
+          <div className="row between">
+            <span className={`badge ${res.verdict === "PASS" ? "emerald" : "crimson"}`}>{res.verdict}</span>
+            <span className="mono dim">{res.ms} ms</span>
+          </div>
+          <p style={{ margin: "10px 0 6px" }}>{res.reason}</p>
+          <p className="invariant">{res.invariant}</p>
+          {res.exUnits && (() => {
+            const cpu = res.exUnits!.reduce((a, e) => a + e.cpu, 0);
+            const mem = res.exUnits!.reduce((a, e) => a + e.mem, 0);
+            return (
+              <div className="exline">
+                <span className="mono small">CPU {(cpu / 1e6).toFixed(1)}M</span>
+                <div className="exbar"><i style={{ width: `${Math.min(100, cpu / 3e7)}%` }} /></div>
+                <span className="mono small">MEM {(mem / 1e3).toFixed(0)}K</span>
+                <div className="exbar mem"><i style={{ width: `${Math.min(100, mem / 1.5e5)}%` }} /></div>
+                {res.txBytes && <span className="mono small dim" style={{ gridColumn: "1 / -1" }}>{res.txBytes} B tx</span>}
+              </div>
+            );
+          })()}
+          {res.enforcingValidator && (
+            <p className="mono small">enforcing validator: {res.enforcingValidator} ({short(res.enforcingScript, 16)})</p>
+          )}
+          {res.audit && (
+            <p className="mono small">
+              audit seq={res.audit.seq} · tip {short(res.audit.tipHash, 16)} · spent {fmt(res.audit.totalSpent)}
+            </p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ================================================================ devx sdk */
+
+const DEVX_SNIPPETS: { id: string; label: string; code: string }[] = [
+  {
+    id: "meshjs",
+    label: "MeshJS SDK",
+    code: `import { aegisSpendParts } from "aegis-vault-off-chain";
+import { blake2b } from "@noble/hashes/blake2b";
+import { bytesToHex } from "@noble/hashes/utils";
+
+// The guardrail vault composes ContractsLibrary spenders with
+// AegisVault's custom withdraw-0 validators in ONE atomic tx.
+const parts = aegisSpendParts(world, {
+  payoutAddress: VENDOR_ADDR,
+  payoutLovelace: 4_000_000n,   // 4 ₳ — under the 10 ₳ escalation threshold
+  intentHashHex: bytesToHex(blake2b(new TextEncoder().encode(
+    "pay x402 risk-oracle invoice #42",
+  ), { dkLen: 32 })),
+});
+tx.attach(parts);  // guard · audit · period-limit · fee-cap all evaluated
+const signed = await wallet.signTx(tx, true);
+const txHash = await wallet.submitTx(signed);      // → Cardano Preprod`,
+  },
+  {
+    id: "curl",
+    label: "x402 Live cURL",
+    code: `# 1. Agent hits the paywalled feed → HTTP 402 Payment Required
+curl -i https://hackathon.creativegrace.tech/devX/api/x402/intelligence
+
+# 2. Attach a real vault-approved Preprod payment tx → HTTP 200 + payload
+curl -s "https://hackathon.creativegrace.tech/devX/api/x402/intelligence\\
+?txHash=08fde3247343ef8c3a316c0415f2d7df9a3536668c8bc894cb19e5d60b9502f9"
+
+# → { "verified": true, "vaultAddressMatched": true, "payload": { ... signals } }`,
+  },
+  {
+    id: "mcp",
+    label: "AI Agent MCP Tool",
+    code: `{
+  "name": "aegis_pay_vendor",
+  "description": "Pay an allowlisted vendor from the AegisVault smart-wallet on Cardano Preprod. Every spend is validated on-chain against the guard, audit, period-limit and fee-cap withdraw-0 spenders.",
+  "input_schema": {
+    "type": "object",
+    "properties": {
+      "amountAda": {
+        "type": "number",
+        "description": "Amount in ADA. Spends >= 10 ADA require the guardian co-signature; >= 20 ADA exceed the rolling period cap.",
+        "minimum": 0.1, "maximum": 20
+      },
+      "vendorAddress": {
+        "type": "string",
+        "description": "Preprod address — must already be on the on-chain allowed_payees list."
+      },
+      "intentMemo": {
+        "type": "string",
+        "description": "Human-readable reason; hashed to a 32-byte Blake2b-256 intent committed on-chain."
+      }
+    },
+    "required": ["amountAda", "vendorAddress", "intentMemo"]
+  }
+}`,
+  },
+];
+
+function DevXPanel() {
+  const [tab, setTab] = useState("meshjs");
+  const cur = DEVX_SNIPPETS.find((s) => s.id === tab)!;
+  return (
+    <div className="card">
+      <div className="devx-tabs">
+        {DEVX_SNIPPETS.map((s) => (
+          <button key={s.id} className={`btn ${tab === s.id ? "on" : ""}`} onClick={() => setTab(s.id)}>
+            {s.label}
+          </button>
+        ))}
+      </div>
+      <div className="code-wrap">
+        <CopyBtn text={cur.code} label="snippet" />
+        <pre className="code">{cur.code}</pre>
+      </div>
+      {tab === "curl" && (
+        <p className="hint" style={{ marginTop: 10 }}>
+          Works against the live deployment right now — paste into any terminal.
+        </p>
+      )}
+    </div>
   );
 }

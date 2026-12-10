@@ -5,7 +5,13 @@
  * enforcing script. Plus the x402 challenge shape.
  */
 import { describe, expect, it } from "vitest";
-import { runRedTeam, SCENARIOS, type RedTeamResult } from "./redteam.js";
+import {
+  runCustomSandbox,
+  runRedTeam,
+  SCENARIOS,
+  type RedTeamResult,
+  type SandboxParams,
+} from "./redteam.js";
 import { createWorld } from "./world.js";
 import { x402Challenge, X402_INTENT_HASH, X402_PRICE } from "./x402.js";
 
@@ -67,6 +73,68 @@ describe("Plutus V3 red-team gauntlet (OfflineEvaluatorScalus, real scripts)", (
     const brk = results.find((x) => x.scenario === "attack_paused_breaker")!;
     expect(brk.phases?.[0].verdict).toBe("PASS");
   });
+});
+
+describe("custom Plutus V3 sandbox (runCustomSandbox)", () => {
+  const base: SandboxParams = {
+    amountAda: 5,
+    payeeMode: "vendor",
+    guardianCoSign: false,
+    circuitBreakerPaused: false,
+    intentMemo: "Pay x402 Cardano risk oracle invoice #42",
+  };
+  const run = (over: Partial<SandboxParams>) =>
+    runCustomSandbox({ ...base, ...over });
+
+  it("5 ADA to the approved vendor PASSES with real ExUnits", async () => {
+    const r = await run({ amountAda: 5 });
+    expect(r.verdict).toBe("PASS");
+    expect(r.txBytes!).toBeGreaterThan(1000);
+    expect(r.exUnits!.map((e) => e.tag)).toContain("REWARD");
+    expect(r.intentHashHex).toMatch(/^[0-9a-f]{64}$/);
+    expect(r.amountLovelace).toBe("5000000");
+    expect(r.audit!.seq).toBe(1);
+    expect(r.audit!.tipHash).toMatch(/^[0-9a-f]{64}$/);
+  }, 60_000);
+
+  it("15 ADA to vendor WITHOUT guardian is BLOCKED ON-CHAIN (escalation)", async () => {
+    const r = await run({ amountAda: 15 });
+    expect(r.verdict).toBe("BLOCKED ON-CHAIN");
+    expect(r.enforcingScript).toBe(createWorld().hashes.guard);
+    expect(r.enforcingValidator).toBe("guard");
+    expect(r.reason).toContain("guardian");
+  }, 60_000);
+
+  it("15 ADA to vendor WITH guardian co-sign PASSES", async () => {
+    const r = await run({ amountAda: 15, guardianCoSign: true });
+    expect(r.verdict).toBe("PASS");
+    expect(r.exUnits!.map((e) => e.tag)).toContain("REWARD");
+  }, 60_000);
+
+  it("25 ADA to vendor is BLOCKED ON-CHAIN by the 20 ADA period cap", async () => {
+    const r = await run({ amountAda: 25, guardianCoSign: true });
+    expect(r.verdict).toBe("BLOCKED ON-CHAIN");
+    expect(r.enforcingValidator).toBe("periodLimit");
+    expect(r.reason).toContain("period cap");
+  }, 60_000);
+
+  it("3 ADA to an unapproved attacker is BLOCKED ON-CHAIN", async () => {
+    const r = await run({ amountAda: 3, payeeMode: "attacker" });
+    expect(r.verdict).toBe("BLOCKED ON-CHAIN");
+    expect(r.enforcingValidator).toBe("guard");
+    expect(r.reason).toContain("allowlist");
+  }, 60_000);
+
+  it("paused circuit breaker blocks even a 5 ADA vendor spend", async () => {
+    const r = await run({ amountAda: 5, circuitBreakerPaused: true });
+    expect(r.verdict).toBe("BLOCKED ON-CHAIN");
+    expect(r.reason).toContain("PAUSED");
+  }, 60_000);
+
+  it("clamps amountAda into [1, 30]", async () => {
+    const lo = await run({ amountAda: -5 });
+    expect(lo.amountLovelace).toBe("1000000");
+  }, 60_000);
 });
 
 describe("x402 payment gateway", () => {

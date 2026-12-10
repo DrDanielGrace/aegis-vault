@@ -12,7 +12,13 @@ import { readFileSync, existsSync, statSync } from "node:fs";
 import { extname, join, resolve, normalize } from "node:path";
 import { resolveProvider, overrideFromHeaders } from "./env.js";
 import { vaultState, loadDeployment } from "./vault.js";
-import { runRedTeam, SCENARIOS, SCENARIO_META } from "./redteam.js";
+import {
+  runCustomSandbox,
+  runRedTeam,
+  SCENARIOS,
+  SCENARIO_META,
+  type SandboxParams,
+} from "./redteam.js";
 import { x402Challenge, x402Verify } from "./x402.js";
 import { buildUnsigned, type TxBuildRequest } from "./txbuild.js";
 
@@ -100,6 +106,26 @@ const server = createServer(async (req, res) => {
       return json(res, 200, {
         evaluator: "OfflineEvaluatorScalus (real compiled Plutus V3)",
         results,
+      });
+    }
+
+    if (path === "/api/redteam/custom" && req.method === "POST") {
+      const body = JSON.parse((await readBody(req)) || "{}");
+      const params: SandboxParams = {
+        amountAda: Number(body.amountAda ?? 5),
+        payeeMode: (["vendor", "attacker", "change_siphon"] as const).includes(
+          body.payeeMode,
+        )
+          ? body.payeeMode
+          : "vendor",
+        guardianCoSign: Boolean(body.guardianCoSign),
+        circuitBreakerPaused: Boolean(body.circuitBreakerPaused),
+        intentMemo: String(body.intentMemo ?? "").slice(0, 200),
+      };
+      const result = await runCustomSandbox(params);
+      return json(res, 200, {
+        evaluator: "OfflineEvaluatorScalus (real compiled Plutus V3)",
+        result,
       });
     }
 
