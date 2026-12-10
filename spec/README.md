@@ -9,8 +9,8 @@ against: if the code and the spec disagree, one of them is wrong.
 
 ## Conventions
 
-- One document per protocol or feature (e.g. `giftcard.md`). Add new ones next
-  to it and list them below.
+- One document per protocol or feature. Add new ones next to it and list them
+  below.
 - Each document describes **actors**, **assets**, **validators** (parameters,
   datum, redeemer, and the rules they enforce), **transactions** (inputs,
   outputs, mint), and the **invariants** the protocol must keep.
@@ -21,5 +21,8 @@ against: if the code and the spec disagree, one of them is wrong.
 
 ## Documents
 
-- [`giftcard.md`](giftcard.md): the gift-card example protocol shipped with the
-  generated project. Replace it with your own protocol's spec.
+- [`aegis-vault.md`](aegis-vault.md): the AegisVault protocol — an on-chain
+  guardrail smart wallet & treasury for autonomous AI agents, composing
+  ContractsLibrary v0.2.0 (`smart_wallet`, `settings`, `linear_vesting`,
+  `lovelace_spending_period_limit`, `fee_cap`) with three custom validators
+  (`aegis_policy_settings`, `aegis_guard_spender`, `aegis_audit_spender`).

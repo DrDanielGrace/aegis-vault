@@ -1,9 +1,12 @@
-// Library entry point. Re-exports the framework-agnostic core so the package
-// can be imported from a backend or a frontend:
-//
-//   import { GiftCardContract, getGiftCardValidators } from "aegis-vault-off-chain";
-//
-// Node-only helpers (reading the blueprint from disk, building a wallet from
-// environment variables) live behind the "aegis-vault-off-chain/node"
-// subpath so they never reach a browser bundle.
-export * from "./contract.js";
+/**
+ * AegisVault off-chain SDK — browser-safe public surface.
+ *
+ * Bundles only `@meshsdk/core`, `@contracts-library/meshjs`, and pure data
+ * helpers: no `node:fs`, no dotenv. Node-only env wiring lives in `./node.js`.
+ */
+
+export * from "./types.js";
+export * from "./datum.js";
+export * from "./blueprint.js";
+export * from "./scripts.js";
+export * from "./parts.js";
