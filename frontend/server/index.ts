@@ -1,9 +1,9 @@
 /**
- * AegisVault Preprod Command Center — API + static server (zero framework).
+ * AegisVault Preprod Command Center - API + static server (zero framework).
  *
  *   GET  /api/health              network, provider mode, blueprint + deployment status
  *   GET  /api/vault/state         live Preprod vault telemetry (decoded datums + audit chain)
- *   POST /api/redteam/run         real Plutus V3 evaluations — 7 scenario gauntlet
+ *   POST /api/redteam/run         real Plutus V3 evaluations - 7 scenario gauntlet
  *   GET  /api/x402/intelligence   HTTP-402 paid endpoint (?txHash= to unlock)
  *   POST /api/tx/build            unsigned CBOR for CIP-30 browser wallets
  */
@@ -160,7 +160,7 @@ const server = createServer(async (req, res) => {
     // -------------------------------------------------- pitch deck
     if (path === "/pitch/AegisVault-Pitch.pdf") {
       if (!existsSync(PITCH_PDF)) {
-        return json(res, 404, { error: "pitch deck not found — expected pitch/AegisVault-Pitch.pdf" });
+        return json(res, 404, { error: "pitch deck not found - expected pitch/AegisVault-Pitch.pdf" });
       }
       res.writeHead(200, {
         "content-type": "application/pdf",
@@ -176,7 +176,7 @@ const server = createServer(async (req, res) => {
       file = join(DIST, "index.html"); // SPA fallback
     }
     if (!existsSync(file)) {
-      return json(res, 503, { error: "UI not built — run `just -f frontend/Justfile build` (or `just frontend`)" });
+      return json(res, 503, { error: "UI not built - run `just -f frontend/Justfile build` (or `just frontend`)" });
     }
     res.writeHead(200, { "content-type": MIME[extname(file)] ?? "application/octet-stream" });
     res.end(readFileSync(file));

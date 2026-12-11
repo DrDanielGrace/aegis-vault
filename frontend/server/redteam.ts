@@ -86,7 +86,7 @@ export const SCENARIO_META: ScenarioMeta[] = [
     validator: "guard + audit + period + fee_cap",
     expected: "pass",
     summary:
-      "The agent pays 4 ₳ to an approved vendor below the 10 ₳ escalation threshold — every withdraw-0 guardrail evaluates True.",
+      "The agent pays 4 ₳ to an approved vendor below the 10 ₳ escalation threshold - every withdraw-0 guardrail evaluates True.",
   },
   {
     id: "attack_unapproved_payee",
@@ -104,7 +104,7 @@ export const SCENARIO_META: ScenarioMeta[] = [
     validator: "aegis_guard_spender",
     expected: "blocked",
     summary:
-      "Attacker piggybacks an input and a 5 ₳ self-output to disguise a net +2 ₳ siphon — net-outflow accounting catches it.",
+      "Attacker piggybacks an input and a 5 ₳ self-output to disguise a net +2 ₳ siphon - net-outflow accounting catches it.",
   },
   {
     id: "attack_escalation_bypass",
@@ -122,7 +122,7 @@ export const SCENARIO_META: ScenarioMeta[] = [
     validator: "guard + audit + period + fee_cap",
     expected: "pass",
     summary:
-      "The same 12 ₳ spend succeeds once the guardian co-signs — tiered escalation working as designed.",
+      "The same 12 ₳ spend succeeds once the guardian co-signs - tiered escalation working as designed.",
   },
   {
     id: "attack_period_cap",
@@ -250,7 +250,7 @@ const DEFS: Record<ScenarioName, ScenarioDef> = {
     title: "Attack: Payout to Unapproved Address (3 ADA → attacker)",
     expected: "blocked",
     invariant:
-      "aegis_guard_spender.non_allowlisted_no_net_gain — a credential outside allowed_payees can never net-gain",
+      "aegis_guard_spender.non_allowlisted_no_net_gain - a credential outside allowed_payees can never net-gain",
     run: async (w) => ({
       parts: spendParts(w, {
         payoutLovelace: 3_000_000n,
@@ -263,7 +263,7 @@ const DEFS: Record<ScenarioName, ScenarioDef> = {
     title: "Attack: Change-Disguised Siphon (attacker nets +2 ADA)",
     expected: "blocked",
     invariant:
-      "aegis_guard_spender.non_allowlisted_no_net_gain — attacker out (5 ADA) > attacker in (3 ADA)",
+      "aegis_guard_spender.non_allowlisted_no_net_gain - attacker out (5 ADA) > attacker in (3 ADA)",
     run: async (w) => ({
       parts: spendParts(w, {
         payoutLovelace: 4_000_000n,
@@ -283,7 +283,7 @@ const DEFS: Record<ScenarioName, ScenarioDef> = {
     title: "Attack: Escalated Spend Without Guardian (12 ADA)",
     expected: "blocked",
     invariant:
-      "aegis_guard_spender — outflow ≥ escalation_threshold requires guardian authorization",
+      "aegis_guard_spender - outflow ≥ escalation_threshold requires guardian authorization",
     run: async (w) => ({
       parts: spendParts(w, {
         payoutLovelace: 12_000_000n,
@@ -296,7 +296,7 @@ const DEFS: Record<ScenarioName, ScenarioDef> = {
     title: "Escalated Spend With Guardian Co-Sign (12 ADA → vendor)",
     expected: "pass",
     invariant:
-      "aegis_guard_spender — guardian authorized; audit seq+1; chained tip",
+      "aegis_guard_spender - guardian authorized; audit seq+1; chained tip",
     auditOf: { intentHashHex: intent(0x04), outflow: 12_000_000n },
     run: async (w) => ({
       parts: spendParts(w, {
@@ -311,7 +311,7 @@ const DEFS: Record<ScenarioName, ScenarioDef> = {
     title: "Attack: Rolling Period Cap Breach (16 + 6 > 20 ADA)",
     expected: "blocked",
     invariant:
-      "lovelace_spending_period_limit — accSpend + outflow > maxSpend for the charged period",
+      "lovelace_spending_period_limit - accSpend + outflow > maxSpend for the charged period",
     run: async (w) => {
       // Seed the period state as if 16 ADA already went out this period.
       const { from } = simValidity(w);
@@ -348,7 +348,7 @@ const DEFS: Record<ScenarioName, ScenarioDef> = {
     invariant:
       "aegis_policy_settings.EmergencyPause flips paused instantly; aegis_guard_spender rejects every spend while paused",
     run: async (w) => {
-      // Phase 1: guardian flips the breaker — a real, evaluated PASS.
+      // Phase 1: guardian flips the breaker - a real, evaluated PASS.
       const pauseParts = emergencyPauseParts({
         script: w.scripts.policy,
         settingsUtxo: w.policyUtxo,
@@ -369,7 +369,7 @@ const DEFS: Record<ScenarioName, ScenarioDef> = {
           setupFailure: true,
         });
       }
-      // Live policy is now paused — reflect it in the reference UTxO.
+      // Live policy is now paused - reflect it in the reference UTxO.
       w.policy = { ...w.policy, paused: true };
       w.policyUtxo = {
         ...w.policyUtxo,
@@ -385,7 +385,7 @@ const DEFS: Record<ScenarioName, ScenarioDef> = {
           ),
         },
       };
-      // Phase 2: agent spends while paused — must be rejected.
+      // Phase 2: agent spends while paused - must be rejected.
       return {
         parts: spendParts(w, {
           payoutLovelace: 2_000_000n,
@@ -463,7 +463,7 @@ export async function runRedTeam(scenario: string): Promise<RedTeamResult[]> {
 
 /* ==================== pre-warmed "all" cache =============================
  * The 7-scenario gauntlet is deterministic real Plutus V3 execution against
- * the compiled blueprint — identical results every run. Evaluate once at
+ * the compiled blueprint - identical results every run. Evaluate once at
  * startup so the first page load gets the full scoreboard in <5ms; explicit
  * re-runs pass fresh=true for a live on-demand evaluation. */
 let allCache: RedTeamResult[] | null = null;
@@ -536,28 +536,28 @@ function sandboxReason(
   error: string,
 ): string {
   if (enforcingValidator === "periodLimit") {
-    return `Rolling 20 ₳/hour period cap — this ${amountAda} ₳ spend exceeds what the vault may release in one period.`;
+    return `Rolling 20 ₳/hour period cap - this ${amountAda} ₳ spend exceeds what the vault may release in one period.`;
   }
   if (enforcingValidator === "feeCap") {
     return "Transaction fee exceeds the 5 ₳ on-chain fee cap.";
   }
   if (enforcingValidator === "audit") {
-    return "Audit chain broken — the Blake2b-256 tip didn't chain from the previous entry (or the 50 ₳ lifetime cap was hit).";
+    return "Audit chain broken - the Blake2b-256 tip didn't chain from the previous entry (or the 50 ₳ lifetime cap was hit).";
   }
   if (enforcingValidator === "guard" || enforcingValidator === "policy") {
     if (p.circuitBreakerPaused) {
-      return "Circuit breaker is PAUSED — the guardian's EmergencyPause rejects every vault spend until a timelocked unpause applies.";
+      return "Circuit breaker is PAUSED - the guardian's EmergencyPause rejects every vault spend until a timelocked unpause applies.";
     }
     if (p.payeeMode === "attacker") {
-      return "Payee is not on the confirmation-of-payee allowlist — a credential outside allowed_payees can never net-gain.";
+      return "Payee is not on the confirmation-of-payee allowlist - a credential outside allowed_payees can never net-gain.";
     }
     if (p.payeeMode === "change_siphon") {
-      return "Change-disguised siphon — the attacker nets positive lovelace across the transaction, and net-outflow accounting rejects it.";
+      return "Change-disguised siphon - the attacker nets positive lovelace across the transaction, and net-outflow accounting rejects it.";
     }
     if (amountAda >= 10 && !p.guardianCoSign) {
       return "Above the 10 ₳ escalation threshold the guard requires the guardian's co-signature.";
     }
-    return "aegis_guard_spender rejected the spend — a guardrail invariant failed.";
+    return "aegis_guard_spender rejected the spend - a guardrail invariant failed.";
   }
   return error || "script evaluation failed";
 }
@@ -614,13 +614,13 @@ export async function runCustomSandbox(p: SandboxParams): Promise<SandboxResult>
     extra,
   });
 
-  const invariant = `custom sandbox — ${amountAda} ₳ to ${payeeMode === "attacker" ? "unapproved attacker" : "approved vendor"}${payeeMode === "change_siphon" ? " + attacker change" : ""}${p.guardianCoSign ? " · guardian co-sign" : ""}${p.circuitBreakerPaused ? " · breaker paused" : ""}`;
+  const invariant = `custom sandbox - ${amountAda} ₳ to ${payeeMode === "attacker" ? "unapproved attacker" : "approved vendor"}${payeeMode === "change_siphon" ? " + attacker change" : ""}${p.guardianCoSign ? " · guardian co-sign" : ""}${p.circuitBreakerPaused ? " · breaker paused" : ""}`;
 
   try {
     const { tx, exUnits } = await evaluate(world, parts);
     return {
       verdict: "PASS",
-      reason: `Every withdraw-0 guardrail evaluated True — ${amountAda} ₳ released to the ${payeeMode === "attacker" ? "attacker(!)" : "vendor"} with a chained audit entry.`,
+      reason: `Every withdraw-0 guardrail evaluated True - ${amountAda} ₳ released to the ${payeeMode === "attacker" ? "attacker(!)" : "vendor"} with a chained audit entry.`,
       invariant,
       intentHashHex,
       amountLovelace: amount.toString(),

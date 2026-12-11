@@ -170,10 +170,10 @@ export async function buildUnsigned(
   req: TxBuildRequest,
 ): Promise<Record<string, unknown>> {
   const d = loadDeployment();
-  if (!d) return { error: "no Preprod deployment — run `just deploy-preprod` first" };
+  if (!d) return { error: "no Preprod deployment - run `just deploy-preprod` first" };
   if (!cfg.provider) return { error: "no provider configured (Demeter/Blockfrost/Koios)" };
   const scripts = scriptsFromDeployment(d);
-  if (!scripts) return { error: "deployment record missing actors — redeploy" };
+  if (!scripts) return { error: "deployment record missing actors - redeploy" };
   const provider = cfg.provider;
 
   const fetchAt = (a: string) => (a ? provider.fetchAddressUTxOs(a) : Promise.resolve([]));

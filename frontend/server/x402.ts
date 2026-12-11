@@ -1,5 +1,5 @@
 /**
- * x402 — a real HTTP 402 "Payment Required" intelligence endpoint.
+ * x402 - a real HTTP 402 "Payment Required" intelligence endpoint.
  *
  * Flow: GET /api/x402/intelligence → 402 + X-PAYMENT-REQUIRED challenge with
  * the vault's vendor address, a price, and a 32-byte Blake2b-256 intent hash
@@ -64,7 +64,7 @@ const INTELLIGENCE = {
     { market: "ADA/MIN", risk: "medium", note: "DEX depth thin beyond 25k ADA clips" },
     { market: "tADA faucet", risk: "info", note: "preprod faucet resets roughly every 24h" },
   ],
-  auditor: "AegisVault x402 gateway — payment verified on Cardano Preprod",
+  auditor: "AegisVault x402 gateway - payment verified on Cardano Preprod",
 };
 
 export async function x402Verify(
@@ -118,7 +118,7 @@ export async function x402Verify(
       return {
         status: 402,
         body: {
-          error: "no AegisVault deployment to verify payment against — run `just deploy-preprod`",
+          error: "no AegisVault deployment to verify payment against - run `just deploy-preprod`",
         },
       };
     }

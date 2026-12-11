@@ -19,7 +19,7 @@ function headers(sel?: ProviderSel): Record<string, string> {
   };
 }
 
-/* Global in-flight counter — drives the fixed top progress bar. */
+/* Global in-flight counter - drives the fixed top progress bar. */
 type PendingListener = (n: number) => void;
 let pendingN = 0;
 const pendingListeners = new Set<PendingListener>();

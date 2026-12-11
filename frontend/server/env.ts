@@ -24,7 +24,7 @@ export interface ProviderConfig {
   kind: ProviderKind;
   provider: ChainProvider | null;
   network: "preview" | "preprod" | "mainnet";
-  /** For display only — never the key itself. */
+  /** For display only - never the key itself. */
   detail: string;
 }
 

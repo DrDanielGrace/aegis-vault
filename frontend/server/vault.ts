@@ -165,11 +165,11 @@ interface LiveTx {
   cardanoscan: string;
 }
 
-/** Confirmed-tx block metadata is immutable — cache it forever in memory so
+/** Confirmed-tx block metadata is immutable - cache it forever in memory so
  *  `txs/<hash>` is fetched at most once per process. */
 const txMetaCache = new Map<string, { blockHeight?: number; blockTime?: number }>();
 
-/** Recent confirmed protocol transactions — every recorded proof hash merged
+/** Recent confirmed protocol transactions - every recorded proof hash merged
  *  with live block heights/timestamps where the index exposes them. */
 async function liveTxs(
   provider: NonNullable<ProviderConfig["provider"]>,
@@ -203,7 +203,7 @@ async function liveTxs(
         `addresses/${addr}/transactions?order=desc&count=20`,
       )) as { tx_hash: string; block_height: number; block_time: number }[];
       for (const r of rows ?? []) {
-        // Only this deployment's recorded proofs — the script addresses are
+        // Only this deployment's recorded proofs - the script addresses are
         // shared across runs (seed lives in the NFT policy, not the script),
         // so foreign txs touching them are skipped.
         if (metas.has(r.tx_hash) && !seen.has(r.tx_hash)) {
@@ -219,7 +219,7 @@ async function liveTxs(
       }
     }
   } catch {
-    // fall through — merge the recorded proofs below
+    // fall through - merge the recorded proofs below
   }
   // Guarantee every recorded protocol tx appears even if the index lags.
   for (const h of metas.keys()) {
@@ -267,7 +267,7 @@ export async function vaultState(
     return {
       deployed: false,
       message:
-        "No Preprod deployment yet — run `just deploy-preprod` to deploy the vault, then refresh.",
+        "No Preprod deployment yet - run `just deploy-preprod` to deploy the vault, then refresh.",
     };
   }
   if (!cfg.provider) {
@@ -275,7 +275,7 @@ export async function vaultState(
       deployed: true,
       provider: cfg.kind,
       message:
-        "Deployment found but no provider key — set DEMETER_API_KEY (preferred), BLOCKFROST_API_KEY or KOIOS_API_KEY in frontend/.env, or use the in-UI provider drawer.",
+        "Deployment found but no provider key - set DEMETER_API_KEY (preferred), BLOCKFROST_API_KEY or KOIOS_API_KEY in frontend/.env, or use the in-UI provider drawer.",
       deployment,
     };
   }
@@ -336,7 +336,7 @@ export async function vaultState(
         };
       }
     } catch {
-      // unfamiliar datum shape — omit the proposal field
+      // unfamiliar datum shape - omit the proposal field
     }
   }
 
@@ -473,14 +473,14 @@ export async function vaultStateCached(
   fresh = false,
 ): Promise<Record<string, unknown>> {
   if (fresh || !swrData) {
-    // Cold or explicit refresh — wait for the real state, then cache it.
+    // Cold or explicit refresh - wait for the real state, then cache it.
     swrInflight = swrInflight ?? refreshSwr(cfg).finally(() => {
       swrInflight = null;
     });
     return swrInflight;
   }
   if (Date.now() - swrAt > SWR_MS) {
-    // Stale — kick a background refresh, serve the snapshot immediately.
+    // Stale - kick a background refresh, serve the snapshot immediately.
     swrInflight = swrInflight ?? refreshSwr(cfg).finally(() => {
       swrInflight = null;
     });

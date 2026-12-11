@@ -40,8 +40,8 @@ import {
 } from "./icons";
 
 const fmt = (n?: string | number | bigint) =>
-  n == null ? "—" : (Number(n) / 1e6).toLocaleString(undefined, { maximumFractionDigits: 2 }) + " ₳";
-const short = (s?: string, n = 12) => (s ? s.slice(0, n) + "…" : "—");
+  n == null ? "-" : (Number(n) / 1e6).toLocaleString(undefined, { maximumFractionDigits: 2 }) + " ₳";
+const short = (s?: string, n = 12) => (s ? s.slice(0, n) + "…" : "-");
 
 /** On-chain credentials arrive as `{kind:"key"|"script", hash}` objects. */
 const credStr = (v: unknown): string =>
@@ -51,7 +51,7 @@ const credStr = (v: unknown): string =>
       ? String((v as { hash: unknown }).hash)
       : "";
 
-/** tip = blake2b_256(prev_tip ‖ intent ‖ outflow_u64be) — mirrors the on-chain validator. */
+/** tip = blake2b_256(prev_tip ‖ intent ‖ outflow_u64be) - mirrors the on-chain validator. */
 function computeTipHex(prevTip: string, intentHex: string, outflow: bigint): string {
   const prev = prevTip ? hexToBytes(prevTip) : new Uint8Array(0);
   const intent = hexToBytes(intentHex);
@@ -75,7 +75,7 @@ type CardanoNs = Record<
 >;
 const cardanoNs = () => (window as unknown as { cardano?: CardanoNs }).cardano ?? {};
 
-/* ---------------- toasts — module-level bus so any component can fire one */
+/* ---------------- toasts - module-level bus so any component can fire one */
 type Toast = { id: number; msg: string; kind: "ok" | "err" | "info" };
 let toastFire: (msg: string, kind?: Toast["kind"]) => void = () => {};
 const toast = (msg: string, kind: Toast["kind"] = "ok") => toastFire(msg, kind);
@@ -83,7 +83,7 @@ const toast = (msg: string, kind: Toast["kind"] = "ok") => toastFire(msg, kind);
 /** Condense a raw evaluator trace into a human-readable one-liner. */
 function cleanErr(e: string): string {
   const m = e.match(/name:\s*"?([A-Za-z_]+)"?/);
-  if (m) return `Guardrail rejected — ${m[1]} evaluated to False`;
+  if (m) return `Guardrail rejected - ${m[1]} evaluated to False`;
   const s = e.replace(/\s+/g, " ").trim();
   return s.length > 140 ? s.slice(0, 140) + "…" : s;
 }
@@ -279,7 +279,7 @@ export function App() {
         setX402Hash(proof);
         await verify402(proof);
       }
-      toast("x402 flow complete — 402 challenge → verified on Preprod");
+      toast("x402 flow complete - 402 challenge → verified on Preprod");
     } finally {
       setX402Demo(false);
     }
@@ -471,13 +471,13 @@ export function App() {
               <div className="grid kpis">
                 <div className="card kpi">
                   <div className="k">Vault Treasury</div>
-                  <div className="v accent">{vault?.wallet ? fmt(vault.wallet.balanceLovelace) : "—"}</div>
+                  <div className="v accent">{vault?.wallet ? fmt(vault.wallet.balanceLovelace) : "-"}</div>
                   <div className="vsub">Smart Wallet NFT · Preprod</div>
                 </div>
                 <div className="card kpi">
                   <div className="k">Circuit Breaker</div>
                   <div className={`v ${vault?.policy?.paused ? "warn" : "ok"}`}>
-                    {vault?.policy ? (vault.policy.paused ? "PAUSED" : "ARMED") : "—"}
+                    {vault?.policy ? (vault.policy.paused ? "PAUSED" : "ARMED") : "-"}
                   </div>
                   <div className="vsub">
                     {vault?.pendingPolicy ? "Timelocked unpause pending" : "Guardian-controlled"}
@@ -486,7 +486,7 @@ export function App() {
                 <div className="card kpi">
                   <div className="k">Verified Audit Chain</div>
                   <div className={`v ${vault?.auditChain?.verified ? "ok" : ""}`}>
-                    {vault?.auditState ? `${vault.auditState.seq} Spends` : "—"}
+                    {vault?.auditState ? `${vault.auditState.seq} Spends` : "-"}
                   </div>
                   <div className="vsub">
                     {vault?.auditState ? `${fmt(vault.auditState.totalSpent)} · Blake2b-256 verified` : "awaiting chain"}
@@ -569,12 +569,12 @@ export function App() {
                 ) : running.all ? (
                   "evaluating 7 scenarios against the real compiled validators…"
                 ) : (
-                  `${proofCount} / 7 proven — run the gauntlet`
+                  `${proofCount} / 7 proven - run the gauntlet`
                 )}
               </div>
               <div className="row between">
                 <p className="hint">
-                  Every verdict comes from <b>real compiled Plutus V3 script execution</b> —
+                  Every verdict comes from <b>real compiled Plutus V3 script execution</b> -
                   OfflineEvaluatorScalus on the actual blueprint validators. Zero mocks.
                 </p>
                 <button className="btn accent" onClick={() => runScenario("all", true)} disabled={running.all}>
@@ -652,7 +652,7 @@ export function App() {
           )}
         </main>
         <footer className="footer">
-          <span className="footer-brand"><IcoHex width={13} /> AegisVault · Daniel Grace — Creative Grace · Cardano DevX Hackathon</span>
+          <span className="footer-brand"><IcoHex width={13} /> AegisVault · Daniel Grace - Creative Grace · Cardano DevX Hackathon</span>
           <a href="https://hackathon.creativegrace.tech" target="_blank" rel="noreferrer">
             hackathon.creativegrace.tech <IcoExternal width={12} style={{verticalAlign:-1}} />
           </a>
@@ -687,13 +687,13 @@ export function App() {
             </div>
             <input
               className="grow"
-              placeholder="custom URL (optional — e.g. another Demeter instance)"
+              placeholder="custom URL (optional - e.g. another Demeter instance)"
               value={provider.url}
               onChange={(e) => setProvider({ ...provider, url: e.target.value })}
               style={{ width: "100%" }}
             />
             <p className="hint">
-              Demeter default: <code>https://cardano-preprod.blockfrost-m1.dmtr.host</code> —
+              Demeter default: <code>https://cardano-preprod.blockfrost-m1.dmtr.host</code> -
               the key is sent as the <code>dmtr-api-key</code> header on server-side calls.
             </p>
             <div className="row">
@@ -702,7 +702,7 @@ export function App() {
                 onClick={async () => {
                   setDrawerOpen(false);
                   await refresh(provider);
-                  toast(`Provider applied — ${provider.kind || "server default"}`);
+                  toast(`Provider applied - ${provider.kind || "server default"}`);
                 }}
               >
                 Apply
@@ -771,7 +771,7 @@ function WalletCluster({ walletName, walletMenuOpen, setWalletMenuOpen, detected
   );
 }
 
-/* ---- SVG radial cap gauge — animated stroke-dashoffset fill */
+/* ---- SVG radial cap gauge - animated stroke-dashoffset fill */
 function CapGauge({ label, used, cap, accent }: { label: string; used: number; cap: number; accent?: boolean }) {
   const pct = cap > 0 ? Math.min(1, used / cap) : 0;
   const R = 42;
@@ -977,7 +977,7 @@ function AuditPanel({ vault, tamper, onToggleTamper }: { vault: Record<string, a
     seq: number; intentHashHex: string; outflowLovelace: string; txHash?: string; tipHash?: string;
   }[];
 
-  // Recompute the chain in the browser — real blake2b-256, same as on-chain.
+  // Recompute the chain in the browser - real blake2b-256, same as on-chain.
   const recomputed = useMemo(() => {
     let tip = "";
     return entries.map((e, i) => {
@@ -1022,7 +1022,7 @@ function AuditPanel({ vault, tamper, onToggleTamper }: { vault: Record<string, a
           <div className="tamper-compare">
             <div><span className="dim">corrupted tip:</span> <span className="mono">{browserTip.slice(0, 24)}…</span></div>
             <div><span className="dim">on-chain tip:</span> <span className="mono">{liveTip.slice(0, 24)}…</span></div>
-            <div className="badge crimson">BLAKE2B-256 MISMATCH — TAMPERING DETECTED</div>
+            <div className="badge crimson">BLAKE2B-256 MISMATCH - TAMPERING DETECTED</div>
           </div>
         )}
         <div className="row">
@@ -1048,7 +1048,7 @@ function AuditPanel({ vault, tamper, onToggleTamper }: { vault: Record<string, a
               <dt>End</dt><dd className="mono">{new Date(vault.vesting.endTime).toLocaleString()}</dd>
               <dt>Live script UTxO</dt><dd className="mono">{fmt(vault.vesting.liveUtxoLovelace)}</dd>
             </dl>
-            <p className="hint">Claimed atomically into the vault in one transaction — the vesting script and wallet NFT compose without conflicts.</p>
+            <p className="hint">Claimed atomically into the vault in one transaction - the vesting script and wallet NFT compose without conflicts.</p>
           </>
         ) : (
           <p className="hint">No vesting datum on record.</p>
@@ -1301,16 +1301,16 @@ function SandboxPanel({ provider }: { provider: ProviderSel }) {
   const [busy, setBusy] = useState(false);
   const intentPreview = useMemo(() => intentOfLabel(memo || "aegis:sandbox"), [memo]);
 
-  // Live zone — autonomous < 10 ₳, escalation ≥ 10 ₳, period-cap breach > 20 ₳.
+  // Live zone - autonomous < 10 ₳, escalation ≥ 10 ₳, period-cap breach > 20 ₳.
   const zone = amt < 10 ? "auto" : amt <= 20 ? "esc" : "cap";
   const zoneColor = { auto: "var(--ok)", esc: "var(--gold)", cap: "var(--danger)" }[zone];
   const zoneLabel = {
     auto: "AUTONOMOUS ZONE",
-    esc: "ESCALATION ZONE — needs guardian",
+    esc: "ESCALATION ZONE - needs guardian",
     cap: "PERIOD CAP BREACH",
   }[zone];
 
-  // Local optimistic prediction — mirrors the on-chain invariant ordering.
+  // Local optimistic prediction - mirrors the on-chain invariant ordering.
   const predicted =
     paused || payee !== "vendor" || amt > 20 || (amt >= 10 && !guardian)
       ? "BLOCKED ON-CHAIN"
@@ -1333,7 +1333,7 @@ function SandboxPanel({ provider }: { provider: ProviderSel }) {
       setRes(out.result);
       toast(
         out.result.verdict === "PASS"
-          ? `Plutus V3 PASS — ${amt} ₳ released to vendor`
+          ? `Plutus V3 PASS - ${amt} ₳ released to vendor`
           : `BLOCKED ON-CHAIN by ${out.result.enforcingValidator ?? "the guardrails"}`,
         out.result.verdict === "PASS" ? "ok" : "err",
       );
@@ -1350,7 +1350,7 @@ function SandboxPanel({ provider }: { provider: ProviderSel }) {
       style={{ marginBottom: 18, ["--zone" as string]: zoneColor }}
     >
       <div className="sandbox-head">
-        <h3>Interactive Plutus V3 Sandbox — Try to Break the Vault</h3>
+        <h3>Interactive Plutus V3 Sandbox: Try to Break the Vault</h3>
         <span
           className="badge zone-badge"
           style={{
@@ -1475,7 +1475,7 @@ import { bytesToHex } from "@noble/hashes/utils";
 // AegisVault's custom withdraw-0 validators in ONE atomic tx.
 const parts = aegisSpendParts(world, {
   payoutAddress: VENDOR_ADDR,
-  payoutLovelace: 4_000_000n,   // 4 ₳ — under the 10 ₳ escalation threshold
+  payoutLovelace: 4_000_000n,   // 4 ₳ - under the 10 ₳ escalation threshold
   intentHashHex: bytesToHex(blake2b(new TextEncoder().encode(
     "pay x402 risk-oracle invoice #42",
   ), { dkLen: 32 })),
@@ -1512,7 +1512,7 @@ curl -s "https://hackathon.creativegrace.tech/devX/api/x402/intelligence\\
       },
       "vendorAddress": {
         "type": "string",
-        "description": "Preprod address — must already be on the on-chain allowed_payees list."
+        "description": "Preprod address - must already be on the on-chain allowed_payees list."
       },
       "intentMemo": {
         "type": "string",
@@ -1543,7 +1543,7 @@ function DevXPanel() {
       </div>
       {tab === "curl" && (
         <p className="hint" style={{ marginTop: 10 }}>
-          Works against the live deployment right now — paste into any terminal.
+          Works against the live deployment right now - paste into any terminal.
         </p>
       )}
     </div>

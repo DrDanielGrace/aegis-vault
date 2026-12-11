@@ -1,4 +1,4 @@
-/* AegisVault Command Center — Creative Grace Unified Design System v1.0
+/* AegisVault Command Center - Creative Grace Unified Design System v1.0
    "Midnight Flight Deck" (dark) / "Warm Archival Paper" (light) */
 :root,
 [data-theme="dark"] {
@@ -205,7 +205,7 @@ h4 { margin: 0; font-size: 13px; }
   font-size: 12.5px; color: var(--text-muted); margin: 0 0 8px;
   max-width: 68ch; line-height: 1.55;
 }
-/* prose never splits words mid-word — only hashes/hex may wrap anywhere */
+/* prose never splits words mid-word - only hashes/hex may wrap anywhere */
 p, .title, .invariant, .hint, .sec-sub, .scenario p {
   word-break: normal; overflow-wrap: break-word; font-style: normal;
 }
@@ -519,7 +519,7 @@ details summary:hover { color: var(--accent); }
 .code-wrap .btn { position: absolute; top: 10px; right: 10px; }
 .code-wrap .code { white-space: pre; overflow-x: auto; overflow-wrap: normal; }
 
-/* contracts — clean 2-column rows */
+/* contracts - clean 2-column rows */
 .cgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
 @media (max-width: 980px) { .cgrid { grid-template-columns: 1fr; } }
 
@@ -585,11 +585,11 @@ details summary:hover { color: var(--accent); }
 .pipe-node:hover { box-shadow: 0 0 18px var(--accent-soft), inset 0 0 0 1px var(--accent-border); }
 .pipe-arrow { animation: pipePulse 2.2s ease-in-out infinite; }
 
-/* audit chain — pulsing links + tamper shake */
+/* audit chain - pulsing links + tamper shake */
 .audit-node::after { animation: linkPulse 2.4s ease-in-out infinite; }
 .audit-node.tampered { animation: tamperShake .5s ease both; }
 
-/* meters — diagonal sheen sweep */
+/* meters - diagonal sheen sweep */
 .fill { position: relative; overflow: hidden; }
 .fill::after {
   content: ""; position: absolute; top: 0; bottom: 0; width: 45%;
@@ -750,7 +750,7 @@ details summary:hover { color: var(--accent); }
 .rail-links a { display: flex; align-items: center; gap: 8px; }
 .rail-bottom .btn { display: flex; align-items: center; gap: 7px; }
 
-/* mono — data only */
+/* mono - data only */
 .mono { font-variant-numeric: tabular-nums; }
 
 @media (max-width: 960px) {

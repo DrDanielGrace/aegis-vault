@@ -1,6 +1,6 @@
 /**
  * Vitest: all 7 red-team scenarios execute the REAL compiled Plutus V3
- * validators through OfflineEvaluatorScalus — 2 happy paths PASS with valid
+ * validators through OfflineEvaluatorScalus - 2 happy paths PASS with valid
  * ExUnits, 5 adversarial attacks are genuinely REJECTED on-chain by the
  * enforcing script. Plus the x402 challenge shape.
  */

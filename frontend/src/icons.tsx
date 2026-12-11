@@ -1,4 +1,4 @@
-/** Crisp 18px Lucide-style stroke icons — `currentColor`, strokeWidth 1.75. */
+/** Crisp 18px Lucide-style stroke icons - `currentColor`, strokeWidth 1.75. */
 import type { SVGProps } from "react";
 
 const I = ({ children, ...p }: SVGProps<SVGSVGElement> & { children: React.ReactNode }) => (

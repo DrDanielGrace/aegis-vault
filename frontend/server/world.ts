@@ -4,7 +4,7 @@
  * Nothing here is mocked: the UTxOs are synthetic, but the scripts are the
  * ACTUAL compiled Plutus V3 validators from ../blueprint/plutus.json (plus the
  * ContractsLibrary validators), the transactions are real Mesh-built CBOR, and
- * the verdicts come from Scalus — the same evaluator that runs on-chain.
+ * the verdicts come from Scalus - the same evaluator that runs on-chain.
  */
 import {
   type Asset,
@@ -205,7 +205,7 @@ const GENESIS: AuditState = {
 };
 
 /**
- * A fresh fabricated world: the vault already deployed — wallet UTxO with the
+ * A fresh fabricated world: the vault already deployed - wallet UTxO with the
  * 4 registered spenders, wallet-config + aegis policy settings UTxOs, script
  * store reference UTxOs, and funded payer/attacker legs.
  */
