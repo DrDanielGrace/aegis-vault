@@ -703,7 +703,6 @@ export function App() {
               />
             </div>
             <input
-              className="grow"
               placeholder="custom URL (optional - e.g. another Demeter instance)"
               value={provider.url}
               onChange={(e) => setProvider({ ...provider, url: e.target.value })}
@@ -781,7 +780,12 @@ function WalletCluster({ walletName, walletMenuOpen, setWalletMenuOpen, detected
             ? detectedWallets.map((w) => (
                 <button key={w} onClick={() => connect(w)}>{w}</button>
               ))
-            : <em>no CIP-30 wallet detected</em>}
+            : (
+              <em>
+                No CIP-30 wallet detected. Install{" "}
+                <a href="https://www.lace.io" target="_blank" rel="noreferrer">Lace</a> or Eternl (Preprod).
+              </em>
+            )}
         </span>
       )}
     </span>
@@ -956,12 +960,7 @@ function ScenarioCard({ meta, r, running, onRun }: { meta: ScenarioMeta; r?: Red
       <p className="title">{meta.title}</p>
       <p className="invariant">{meta.summary}</p>
       <p className="mono small"><span className="chip c-deploy">{meta.validator}</span></p>
-      {running && (
-        <>
-          <div className="shimmer" />
-          <p className="eval-note">Evaluating real Plutus V3…</p>
-        </>
-      )}
+      {running && <div className="shimmer" />}
       {r?.exUnits && (
         <p className="mono small">
           cpu {(cpu! / 1e6).toFixed(1)}M · mem {(mem! / 1e3).toFixed(0)}K
