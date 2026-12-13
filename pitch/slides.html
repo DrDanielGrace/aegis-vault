@@ -7,389 +7,358 @@
 @page { size: 297mm 167mm; margin: 0; }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 :root {
-  --bg:#0E121A; --surface:#171D28; --surface-alt:#1E2635;
-  --border:rgba(255,255,255,0.09); --border-strong:rgba(255,255,255,0.16);
-  --text:#F4F1EB; --text2:#CFD7E7; --muted:#97A4BC;
+  --bg:#0E121A; --surface:#161C27; --surface-alt:#1C2433;
+  --border:rgba(255,255,255,0.09);
+  --text:#F5F2EC; --text2:#C9D2E3; --muted:#8E9BB4;
   --accent:#93ADFF; --cobalt:#4168D6;
   --gold:#FFD466; --ok:#34D399; --danger:#F0958A;
 }
-body { font-family:"Schibsted Grotesk","Segoe UI",sans-serif; background:var(--bg); -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+body {
+  font-family:"Schibsted Grotesk","Segoe UI",sans-serif;
+  background:var(--bg);
+  -webkit-print-color-adjust:exact; print-color-adjust:exact;
+}
 .slide {
-  width:297mm; height:167mm; padding:13mm 16mm 11mm; page-break-after:always;
-  position:relative; overflow:hidden; color:var(--text);
+  width:297mm; height:167mm; padding:15mm 18mm 13mm;
+  page-break-after:always; position:relative; overflow:hidden;
+  color:var(--text);
+  display:flex; flex-direction:column; justify-content:center;
   background:
-    radial-gradient(880px 400px at 84% -6%, rgba(147,173,255,0.13), transparent 62%),
-    radial-gradient(720px 360px at 8% -10%, rgba(255,212,102,0.11), transparent 60%),
+    radial-gradient(820px 380px at 88% -8%, rgba(147,173,255,0.13), transparent 62%),
+    radial-gradient(640px 320px at 6% -12%, rgba(255,212,102,0.10), transparent 60%),
     var(--bg);
 }
 .mono { font-family:"JetBrains Mono",ui-monospace,Menlo,monospace; }
 .eyebrow {
-  display:inline-flex; align-items:center; gap:2.2mm;
   font-family:"JetBrains Mono",monospace; font-size:10.5px; font-weight:600;
-  letter-spacing:.12em; text-transform:uppercase; color:var(--gold); margin-bottom:5mm;
+  letter-spacing:.14em; text-transform:uppercase; color:var(--gold);
+  margin-bottom:5.5mm;
 }
-h1 { font-family:"Bricolage Grotesque","Segoe UI",sans-serif; font-weight:800; font-size:44pt; line-height:1.04; letter-spacing:-0.02em; margin-bottom:5mm; }
-h1 .a { color:var(--accent); }
-h2 { font-family:"Bricolage Grotesque",sans-serif; font-weight:800; font-size:25pt; line-height:1.12; letter-spacing:-0.015em; margin-bottom:5.5mm; }
-h2 .a { color:var(--accent); }
-h3 { font-family:"Schibsted Grotesk",sans-serif; font-size:12pt; font-weight:700; color:var(--text); margin-bottom:3.2mm; display:flex; align-items:center; gap:2.2mm; }
-h3 .ico { color:var(--accent); display:inline-flex; }
-h3.gold .ico { color:var(--gold); }
-h3.ok .ico { color:var(--ok); }
-.sub { font-size:13.5pt; color:var(--text2); line-height:1.45; }
+h1 {
+  font-family:"Bricolage Grotesque",sans-serif; font-weight:800;
+  font-size:56pt; line-height:0.98; letter-spacing:-0.03em; margin-bottom:6mm;
+}
+h2 {
+  font-family:"Bricolage Grotesque",sans-serif; font-weight:800;
+  font-size:32pt; line-height:1.08; letter-spacing:-0.025em; margin-bottom:8mm;
+}
+.a { color:var(--accent); }
+.g { color:var(--gold); }
+.ok { color:var(--ok); }
+.lead {
+  font-size:16.5pt; line-height:1.42; color:var(--text2); max-width:215mm;
+  font-weight:400;
+}
+.lead b { color:var(--text); font-weight:600; }
 .foot {
-  position:absolute; bottom:7.5mm; left:16mm; right:16mm;
+  position:absolute; bottom:8mm; left:18mm; right:18mm;
   display:flex; justify-content:space-between; align-items:center;
   font-family:"JetBrains Mono",monospace; font-size:9px; color:var(--muted);
-  border-top:1px solid var(--border); padding-top:2.5mm;
+  border-top:1px solid var(--border); padding-top:3mm;
 }
+
+.row2 { display:grid; grid-template-columns:1fr 1fr; gap:8mm; }
+.row3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:7mm; }
+.row4 { display:grid; grid-template-columns:repeat(4,1fr); gap:6mm; }
+
 .card {
   background:var(--surface); border:1px solid var(--border);
-  border-radius:14px; padding:6mm 7mm; box-shadow:0 12px 30px rgba(0,0,0,0.28);
+  border-radius:16px; padding:7mm 8mm;
 }
-.card.tight { padding:5mm 6.5mm; }
-.grid2 { display:grid; grid-template-columns:1fr 1fr; gap:7mm; }
-.grid3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:6mm; }
-.grid4 { display:grid; grid-template-columns:1fr 1fr 1fr 1fr; gap:5mm; }
-ul { list-style:none; }
-li {
-  position:relative; padding-left:4.8mm;
-  font-size:11.6pt; color:var(--text2); margin-bottom:2.8mm; line-height:1.4;
-}
-li:last-child { margin-bottom:0; }
-li::before {
-  content:""; position:absolute; left:0; top:2.1mm;
-  width:2mm; height:2mm; border-radius:99px; background:var(--cobalt);
-}
-li.ok::before { background:var(--ok); }
-li.gold::before { background:var(--gold); }
-li b { color:var(--text); }
-.kpi { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:4.5mm 5.5mm; }
-.kpi .k { font-family:"JetBrains Mono",monospace; font-size:8.5px; letter-spacing:.1em; text-transform:uppercase; color:var(--muted); }
-.kpi .v { font-family:"Bricolage Grotesque",sans-serif; font-weight:800; font-size:19pt; margin-top:1.5mm; color:var(--text); }
-.kpi .v.gold { color:var(--gold); } .kpi .v.ok { color:var(--ok); } .kpi .v.ac { color:var(--accent); }
-.kpi .d { font-size:9.5pt; color:var(--muted); margin-top:1mm; }
-table { width:100%; border-collapse:collapse; font-size:9.8pt; }
-td,th { padding:2.2mm 3mm; border-bottom:1px solid var(--border); text-align:left; }
-tr:last-child td { border-bottom:none; }
-th { font-family:"JetBrains Mono",monospace; font-size:8.5px; letter-spacing:.1em; text-transform:uppercase; color:var(--muted); font-weight:600; }
-td.mono { font-family:"JetBrains Mono",monospace; font-size:8.5pt; color:var(--accent); }
-td .lbl { color:var(--text); font-weight:500; }
-.tag {
-  display:inline-flex; align-items:center; gap:2mm;
+.card.top-b { border-top:3px solid var(--cobalt); }
+.card.top-g { border-top:3px solid var(--gold); }
+.card.top-ok { border-top:3px solid var(--ok); }
+
+.k {
   font-family:"JetBrains Mono",monospace; font-size:9px; font-weight:600;
-  padding:2mm 4mm; border-radius:99px;
-  border:1px solid rgba(52,211,153,0.38); background:rgba(52,211,153,0.13); color:var(--ok); letter-spacing:.06em;
+  letter-spacing:.12em; text-transform:uppercase; color:var(--muted);
+  margin-bottom:2.5mm;
 }
-.tag.g { border-color:rgba(255,212,102,0.38); background:rgba(255,212,102,0.12); color:var(--gold); }
-.tag.b { border-color:rgba(147,173,255,0.38); background:rgba(147,173,255,0.12); color:var(--accent); }
-.tier { border-top:3px solid var(--cobalt); }
-.tier.gold { border-top-color:var(--gold); }
-.price { font-family:"Bricolage Grotesque",sans-serif; font-weight:800; font-size:21pt; color:var(--text); margin:1.5mm 0 2.5mm; }
-.price small { font-size:10pt; color:var(--muted); font-weight:500; }
-.big { font-size:13pt; line-height:1.48; color:var(--text2); }
-.num { color:var(--gold); font-weight:700; }
-.dot { display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--ok); }
-.hero-stats { display:grid; grid-template-columns:repeat(4,1fr); gap:5mm; margin-top:9mm; }
-.pipe {
+.big-num {
+  font-family:"Bricolage Grotesque",sans-serif; font-weight:800;
+  font-size:30pt; line-height:1; letter-spacing:-0.02em; color:var(--text);
+}
+.card-title {
+  font-family:"Bricolage Grotesque",sans-serif; font-weight:700;
+  font-size:15.5pt; line-height:1.2; color:var(--text); margin-bottom:3mm;
+}
+.card-body {
+  font-size:12pt; line-height:1.45; color:var(--text2);
+}
+.card-body b { color:var(--text); }
+
+.pills { display:flex; gap:3.5mm; flex-wrap:wrap; margin-top:7mm; }
+.pill {
+  font-family:"JetBrains Mono",monospace; font-size:9.5px; font-weight:600;
+  letter-spacing:.08em; padding:2.2mm 4.5mm; border-radius:99px;
+  border:1px solid rgba(52,211,153,0.4); background:rgba(52,211,153,0.12); color:var(--ok);
+}
+.pill.b { border-color:rgba(147,173,255,0.4); background:rgba(147,173,255,0.12); color:var(--accent); }
+.pill.g { border-color:rgba(255,212,102,0.4); background:rgba(255,212,102,0.12); color:var(--gold); }
+
+.flow {
   display:flex; align-items:center; justify-content:space-between; gap:3mm;
-  background:var(--surface-alt); border:1px solid var(--border); border-radius:12px;
-  padding:3.8mm 5.5mm; margin-bottom:5.5mm; font-size:10pt;
+  background:var(--surface-alt); border:1px solid var(--border);
+  border-radius:14px; padding:4.5mm 7mm; margin-bottom:7mm;
 }
-.pipe-node { display:flex; flex-direction:column; gap:0.8mm; }
-.pipe-node strong { font-size:10.5pt; color:var(--text); }
-.pipe-node span { font-family:"JetBrains Mono",monospace; font-size:8.5pt; color:var(--muted); }
-.pipe-arr { color:var(--accent); font-family:"JetBrains Mono",monospace; font-weight:700; font-size:12pt; }
+.flow-item strong { display:block; font-size:12pt; color:var(--text); font-weight:700; }
+.flow-item span { font-family:"JetBrains Mono",monospace; font-size:9px; color:var(--muted); }
+.flow-arr { font-family:"JetBrains Mono",monospace; font-size:13pt; font-weight:700; color:var(--accent); }
 
-.slide.s3 { padding: 11mm 16mm 11mm; }
-.slide.s3 .eyebrow { margin-bottom: 3.5mm; }
-.slide.s3 h2 { margin-bottom: 4mm; font-size: 24pt; }
-.slide.s3 .pipe { padding: 3mm 5mm; margin-bottom: 4.5mm; }
-.slide.s3 .grid3 { gap: 4.5mm; }
-.slide.s3 .card.tight { padding: 4mm 5.5mm; }
-.slide.s3 h3 { font-size: 11pt; margin-bottom: 2.2mm; }
-.slide.s3 li { font-size: 10.6pt; line-height: 1.35; margin-bottom: 2mm; }
+.list { list-style:none; }
+.list li {
+  position:relative; padding-left:5.5mm;
+  font-size:13pt; line-height:1.45; color:var(--text2); margin-bottom:4mm;
+}
+.list li:last-child { margin-bottom:0; }
+.list li::before {
+  content:""; position:absolute; left:0; top:2.6mm;
+  width:2.2mm; height:2.2mm; border-radius:99px; background:var(--accent);
+}
+.list li.ok::before { background:var(--ok); }
+.list li.g::before { background:var(--gold); }
+.list li b { color:var(--text); }
 
-.slide.s4 { padding: 10.5mm 16mm 11mm; }
-.slide.s4 .eyebrow { margin-bottom: 3.5mm; }
-.slide.s4 h2 { margin-bottom: 4mm; font-size: 23pt; }
-.slide.s4 .card.tight { padding: 4mm 5.5mm; }
-.slide.s4 h3 { font-size: 11pt; margin-bottom: 2.2mm; }
-.slide.s4 td, .slide.s4 th { padding: 1.7mm 2.5mm; font-size: 9pt; }
-.slide.s4 li { font-size: 10pt; line-height: 1.3; margin-bottom: 1.8mm; }
-.slide.s4 .grid4 { margin-top: 4mm !important; }
-.slide.s4 .kpi { padding: 3.2mm 4.5mm; }
-.slide.s4 .kpi .v { font-size: 16.5pt; margin-top: 1mm; }
-.slide.s4 .kpi .d { font-size: 8.8pt; }
+table { width:100%; border-collapse:collapse; }
+td { padding:2.6mm 2mm; border-bottom:1px solid var(--border); font-size:10.5pt; }
+tr:last-child td { border-bottom:none; }
+td.name { color:var(--text); font-weight:600; }
+td.id { font-family:"JetBrains Mono",monospace; font-size:9.2pt; color:var(--accent); text-align:right; }
 
-.slide.s5 { padding: 11mm 16mm 11mm; }
-.slide.s5 .eyebrow { margin-bottom: 3.5mm; }
-.slide.s5 h2 { margin-bottom: 4.5mm; font-size: 24pt; }
-.slide.s5 .card { padding: 5mm 6mm; }
-.slide.s5 li { font-size: 10.8pt; line-height: 1.36; margin-bottom: 2.2mm; }
-
-.slide.s6 { padding: 11mm 16mm 11mm; }
-.slide.s6 .eyebrow { margin-bottom: 3.5mm; }
-.slide.s6 h2 { margin-bottom: 4.5mm; font-size: 24pt; }
-.slide.s6 .card.tight { padding: 4.5mm 6mm; }
-.slide.s6 li { font-size: 10.6pt; line-height: 1.35; margin-bottom: 2mm; }
+.price {
+  font-family:"Bricolage Grotesque",sans-serif; font-weight:800;
+  font-size:28pt; line-height:1.05; color:var(--text); margin:2mm 0 3.5mm;
+}
+.price small { font-size:11pt; font-weight:500; color:var(--muted); }
+.subline { font-size:11pt; color:var(--muted); margin-top:2mm; }
 </style></head><body>
 
-<!-- 1 TITLE -->
-<section class="slide" style="display:flex;flex-direction:column;justify-content:center;">
-  <div class="eyebrow">
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L4 5v6c0 5.5 3.4 10.6 8 12 4.6-1.4 8-6.5 8-12V5l-8-3z"/></svg>
-    Creative Grace · Cardano DevX Hackathon
-  </div>
+<!-- 1 COVER -->
+<section class="slide">
+  <div class="eyebrow">Creative Grace · Cardano DevX Hackathon</div>
   <h1>Aegis<span class="a">Vault</span></h1>
-  <p class="sub" style="max-width:228mm">
-    On-chain guardrail smart wallet for <b>autonomous AI agents</b> on Cardano, built for <b>Travel, Aviation &amp; Aerospace Ops</b>.<br>
-    Give an AI travel copilot or fleet agent a capped Cardano wallet enforced by Plutus V3, so bad spends get blocked on-chain before they ever land.
+  <p class="lead">
+    Give an AI agent a real Cardano budget.<br>
+    <b>Plutus V3 enforces the limits on-chain.</b>
   </p>
-  <div style="margin-top:7.5mm;display:flex;gap:3.5mm;flex-wrap:wrap;">
-    <span class="tag"><span class="dot"></span> LIVE ON CARDANO PREPROD</span>
-    <span class="tag b">PLUTUS V3 · CONTRACTSLIBRARY v0.2.0</span>
-    <span class="tag g">LIVE FAA + ORBITAL x402 FEEDS · 538 AIKEN CHECKS</span>
+  <div class="pills">
+    <span class="pill">LIVE ON CARDANO PREPROD</span>
+    <span class="pill b">CONTRACTSLIBRARY v0.2.0</span>
+    <span class="pill g">TRAVEL · AVIATION · SPACE OPS</span>
   </div>
-  <div class="hero-stats">
-    <div class="kpi"><div class="k">Live Preprod Txs</div><div class="v ok">11 Confirmed</div><div class="d">Vault, vesting, spends, pause</div></div>
-    <div class="kpi"><div class="k">Plutus V3 Red-Team</div><div class="v ac">7 / 7 Live</div><div class="d">2 pass, 5 attacks blocked</div></div>
-    <div class="kpi"><div class="k">Warm API Speed</div><div class="v gold">&lt; 5 ms</div><div class="d">Preprod + FAA + Launch sync</div></div>
-    <div class="kpi"><div class="k">x402 Payment Gate</div><div class="v">402 -&gt; 200</div><div class="d">Unlocks live FAA &amp; Space ops</div></div>
+  <div class="row4" style="margin-top:11mm;">
+    <div class="card"><div class="k">Preprod Proof</div><div class="big-num ok">11</div><div class="subline">Confirmed live txs</div></div>
+    <div class="card"><div class="k">Aiken Checks</div><div class="big-num a">538</div><div class="subline">38 unit + 500 fuzz</div></div>
+    <div class="card"><div class="k">Red-Team Proofs</div><div class="big-num g">7 / 7</div><div class="subline">Real Plutus V3 eval</div></div>
+    <div class="card"><div class="k">Warm API</div><div class="big-num">&lt; 5ms</div><div class="subline">Preprod + FAA + METAR</div></div>
   </div>
   <div class="foot">
     <span>hackathon.creativegrace.tech/devX · github.com/DrDanielGrace/aegis-vault</span>
-    <span>Daniel Grace (Creative Grace) · 1/8</span>
+    <span>Daniel Grace · 1 / 8</span>
   </div>
 </section>
 
 <!-- 2 PROBLEM -->
 <section class="slide">
   <div class="eyebrow">The Problem</div>
-  <h2>AI agents need real budgets.<br><span class="a">Nobody trusts them with a raw key.</span></h2>
-  <div class="grid2">
-    <div class="card">
-      <h3>
-        <span class="ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></span>
-        What breaks for daily users &amp; ops teams
-      </h3>
-      <ul>
-        <li>When an FAA Ground Stop hits, travelers and ops teams want an AI agent to buy live delay alerts, lounge passes, or emergency rebooking <b>without waiting for manual approval on every $2 spend</b>.</li>
-        <li>With a raw key or bank card, one <b>prompt injection</b>, fake booking site, or looping agent drains the entire account in seconds.</li>
-        <li>Global users (for example builders in Lagos or remote teams) cannot even get US virtual AI corporate cards like Ramp or Privacy.com.</li>
-      </ul>
+  <h2>AI agents need to spend.<br><span class="a">Raw keys drain accounts.</span></h2>
+  <div class="row3">
+    <div class="card top-g">
+      <div class="k">01 · Prompt Injection</div>
+      <div class="card-title">One fake checkout</div>
+      <p class="card-body">A single tricked prompt or phishing site empties a raw wallet in seconds.</p>
     </div>
-    <div class="card">
-      <h3>
-        <span class="ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg></span>
-        Why cards and EVM workarounds fail
-      </h3>
-      <ul>
-        <li><b>Credit cards:</b> 2.9% + $0.30 fees kill $0.10 to $2.00 x402 agent micropayments, and limits sit on a centralized server.</li>
-        <li><b>EVM / Solana wallets:</b> A hallucinating agent still pays real gas on every reverted tx, and ERC-20 <span class="mono">approve()</span> leaks drain funds.</li>
-        <li><b>Naive allowlists:</b> Check output addresses without checking net value flow, so an attacker hides theft inside a change output.</li>
-      </ul>
+    <div class="card top-b">
+      <div class="k">02 · Virtual Cards</div>
+      <div class="card-title">Locked &amp; expensive</div>
+      <p class="card-body">US AI cards block most of the world. 2.9% + $0.30 kills $1 agent payments.</p>
+    </div>
+    <div class="card top-b">
+      <div class="k">03 · EVM Wallets</div>
+      <div class="card-title">Burn gas on bad txs</div>
+      <p class="card-body">Looping agents pay gas on failed txs, and ERC-20 approvals leak funds.</p>
     </div>
   </div>
-  <div class="foot"><span>AegisVault · Problem</span><span>2/8</span></div>
+  <div class="foot"><span>AegisVault · Problem</span><span>2 / 8</span></div>
 </section>
 
 <!-- 3 SOLUTION -->
-<section class="slide s3">
+<section class="slide">
   <div class="eyebrow">The Solution</div>
-  <h2>Hard spend limits <span class="a">enforced on-chain</span></h2>
-  <div class="pipe">
-    <div class="pipe-node"><strong>Linear Vesting</strong><span>trip / fleet runway</span></div>
-    <span class="pipe-arr">-&gt;</span>
-    <div class="pipe-node"><strong>Smart Wallet UTxO</strong><span>ContractsLibrary v0.2.0</span></div>
-    <span class="pipe-arr">-&gt;</span>
-    <div class="pipe-node"><strong>4x Withdraw-0 Guardrails</strong><span>Guard · Audit · Period · Fee</span></div>
-    <span class="pipe-arr">-&gt;</span>
-    <div class="pipe-node"><strong>Allowlisted Payee</strong><span>net outflow only</span></div>
+  <h2>Hard spend rules, <span class="a">checked by Cardano.</span></h2>
+  <div class="flow">
+    <div class="flow-item"><strong>Linear Vesting</strong><span>streamed runway</span></div>
+    <span class="flow-arr">-&gt;</span>
+    <div class="flow-item"><strong>Smart Wallet</strong><span>ContractsLibrary</span></div>
+    <span class="flow-arr">-&gt;</span>
+    <div class="flow-item"><strong>4x Withdraw-0</strong><span>Guard · Audit · Cap · Fee</span></div>
+    <span class="flow-arr">-&gt;</span>
+    <div class="flow-item"><strong>Approved Payee</strong><span>net outflow only</span></div>
   </div>
-  <div class="grid3">
-    <div class="card tight">
-      <h3 class="ok">Circuit Breaker</h3>
-      <ul><li class="ok">Guardian <b>EmergencyPause</b> freezes the vault with <b>zero delay</b></li><li class="ok">Unpausing requires the Admin timelock, so Guardian can never unfreeze</li></ul>
+  <div class="row4">
+    <div class="card top-ok">
+      <div class="k">Allowlist</div>
+      <div class="card-title">Net-outflow math</div>
+      <p class="card-body">Blocks unapproved payees and change siphoning down to 1 lovelace.</p>
     </div>
-    <div class="card tight">
-      <h3 class="ok">Net-Outflow Allowlist</h3>
-      <ul><li class="ok">Checks <b>net</b> value flow per address, not just outputs</li><li class="ok">Blocks phishing payees and change siphoning down to 1 lovelace</li></ul>
+    <div class="card top-g">
+      <div class="k">Escalation</div>
+      <div class="card-title">10 ADA threshold</div>
+      <p class="card-body">Small spends run solo. Big spends need Guardian co-sign.</p>
     </div>
-    <div class="card tight">
-      <h3 class="ok">Tiered Escalation</h3>
-      <ul><li class="ok">Agent pays small feeds solo under <b>10 ADA</b></li><li class="ok">Big spends (rebooking / fuel) require Guardian co-signature</li></ul>
+    <div class="card top-ok">
+      <div class="k">Kill Switch</div>
+      <div class="card-title">0-delay pause</div>
+      <p class="card-body">Guardian freezes in 1 block. Only Admin timelock can unfreeze.</p>
     </div>
-    <div class="card tight">
-      <h3 class="ok">Velocity &amp; Lifetime Caps</h3>
-      <ul><li class="ok"><b>20 ADA / hour</b> rolling period cap</li><li class="ok"><b>50 ADA</b> lifetime cap + <b>5 ADA</b> max fee cap</li></ul>
-    </div>
-    <div class="card tight">
-      <h3 class="ok">On-Chain Audit Trail</h3>
-      <ul><li class="ok"><b>Blake2b-256 hash chain</b> stored in wallet datum</li><li class="ok">Commits live FAA / launch / receipt intent hash per spend</li></ul>
-    </div>
-    <div class="card tight">
-      <h3 class="ok">CIP-33 Reference Scripts</h3>
-      <ul><li class="ok">All 4 spenders deployed as CIP-33 ref scripts</li><li class="ok">Keeps recurring agent micropayments small and cheap</li></ul>
+    <div class="card top-b">
+      <div class="k">Audit Trail</div>
+      <div class="card-title">Blake2b-256 chain</div>
+      <p class="card-body">Every spend commits a 32-byte intent hash inside the wallet datum.</p>
     </div>
   </div>
-  <div class="foot"><span>ContractsLibrary smart_wallet + settings + linear_vesting + 3 custom Plutus V3 validators</span><span>3/8</span></div>
+  <div class="foot"><span>3 custom Aiken validators + ContractsLibrary + CIP-33 ref scripts</span><span>3 / 8</span></div>
 </section>
 
-<!-- 4 LIVE PROOF & FLIGHT DECK -->
-<section class="slide s4">
-  <div class="eyebrow">Live on Cardano Preprod · Flight Deck UI</div>
-  <h2>Real contracts, <span class="a">live FAA + orbital x402 lab</span></h2>
-  <div class="grid2">
-    <div class="card tight">
-      <h3>Live Preprod Proof Transactions</h3>
+<!-- 4 LIVE PROOF -->
+<section class="slide">
+  <div class="eyebrow">Live Today on Cardano Preprod</div>
+  <h2>Not a slide deck. <span class="a">Try to break it live.</span></h2>
+  <div class="row2">
+    <div class="card">
+      <div class="k">Verified On-Chain Transactions</div>
       <table>
-        <tr><th>Component / Proof</th><th>Preprod ID</th></tr>
-        <tr><td class="lbl">Smart Wallet Vault</td><td class="mono">addr_test1wp4st4kc…wsunrtsz</td></tr>
-        <tr><td class="lbl">Policy Settings NFT</td><td class="mono">1cd4d73932539256…6d5c5ba2</td></tr>
-        <tr><td class="lbl">4x CIP-33 Ref Scripts</td><td class="mono">e76b7ced#0/#1 · 6ba760ab#0/#1</td></tr>
-        <tr><td class="lbl">Atomic 30 ADA Vesting Claim</td><td class="mono">0e2d2308a6c58567…d43bae94</td></tr>
-        <tr><td class="lbl">4 ADA Agent Spend (x402)</td><td class="mono">08fde3247343ef8c…b9502f9</td></tr>
-        <tr><td class="lbl">12 ADA Guardian Escalation</td><td class="mono">b84e30c8372a8041…18c8e15</td></tr>
-        <tr><td class="lbl">0-Delay Pause + Proposal</td><td class="mono">92afc011… / 9215fa10…</td></tr>
+        <tr><td class="name">Smart Wallet Vault</td><td class="id">addr_test1wp4st4kc...wsunrtsz</td></tr>
+        <tr><td class="name">Policy Settings NFT</td><td class="id">1cd4d73932539256...6d5c5ba2</td></tr>
+        <tr><td class="name">4x CIP-33 Ref Scripts</td><td class="id">e76b7ced · 6ba760ab</td></tr>
+        <tr><td class="name">30 ADA Vesting -&gt; Vault</td><td class="id">0e2d2308...d43bae94</td></tr>
+        <tr><td class="name">4 ADA Agent Spend (x402)</td><td class="id">08fde324...0b9502f9</td></tr>
+        <tr><td class="name">12 ADA Guardian Spend</td><td class="id">b84e30c8...018c8e15</td></tr>
+        <tr><td class="name">0-Delay EmergencyPause</td><td class="id">92afc011...c946ebc6</td></tr>
       </table>
     </div>
-    <div class="card tight">
-      <h3 class="gold">Hosted Command Center (/devX)</h3>
-      <ul>
-        <li class="ok"><b>Live Travel &amp; Aerospace Feed:</b> Real-time <b>FAA airport delays</b>, <b>Launch Library 2</b> orbital missions, and <b>AWC METAR</b> weather committed as a 32-byte Blake2b-256 snapshot hash.</li>
-        <li class="ok"><b>Plutus V3 Attack Sandbox:</b> 1-click Travel &amp; Aerospace presets (<i>Flight-Alert x402</i>, <i>Emergency Rebook</i>, <i>Fake Booking Phish</i>, <i>FAA Ground Stop Freeze</i>) evaluated against real compiled Plutus V3.</li>
-        <li class="ok"><b>1-Click Live x402 Gate:</b> Triggers HTTP 402, verifies real Preprod tx <span class="mono" style="color:var(--accent)">08fde324</span>, and unlocks the live FAA + orbital feed with HTTP 200.</li>
-        <li class="ok"><b>Fast Editorial SaaS UI:</b> 7 workspace views, radial gauges, <b>&lt;5 ms</b> warm API cache, and copy-paste MeshJS / cURL / MCP quickstart.</li>
+    <div class="card">
+      <div class="k">Live at hackathon.creativegrace.tech/devX</div>
+      <ul class="list" style="margin-top:2mm;">
+        <li class="ok"><b>Plutus V3 Sandbox:</b> Drag any amount, toggle attacks, run real compiled validators.</li>
+        <li class="ok"><b>Live x402 Gate:</b> Verifies Preprod tx <span class="mono a">08fde324</span> and unlocks live FAA + METAR feeds.</li>
+        <li class="g"><b>5/5 Yaci DevKit E2E:</b> Full deploy, spend, attack blocks, pause, and close.</li>
+        <li><b>CIP-30 Wallet Ready:</b> Connect, switch, or disconnect Lace / Eternl directly.</li>
       </ul>
     </div>
   </div>
-  <div class="grid4" style="margin-top:4mm">
-    <div class="kpi"><div class="k">Aiken Security</div><div class="v ok">538 / 538</div><div class="d">38 unit + 500 fuzz</div></div>
-    <div class="kpi"><div class="k">Off-Chain &amp; E2E</div><div class="v ac">22 / 22</div><div class="d">Yaci DevKit full flow</div></div>
-    <div class="kpi"><div class="k">Frontend Tests</div><div class="v gold">18 / 18</div><div class="d">Plutus V3, x402, FAA</div></div>
-    <div class="kpi"><div class="k">Audit Chain</div><div class="v">Verified</div><div class="d">Browser Blake2b-256</div></div>
-  </div>
-  <div class="foot"><span>Live now at https://hackathon.creativegrace.tech/devX · all txs on preprod.cardanoscan.io</span><span>4/8</span></div>
+  <div class="foot"><span>All contracts and transactions inspectable on preprod.cardanoscan.io</span><span>4 / 8</span></div>
 </section>
 
-<!-- 5 DAILY USERS + VERTICAL -->
-<section class="slide s5">
-  <div class="eyebrow">Real Users &amp; Market Wedge</div>
-  <h2>Built for daily travelers, <span class="a">built to scale to fleets</span></h2>
-  <div class="grid3">
-    <div class="card">
-      <h3>Daily Travelers (Consumer)</h3>
-      <ul>
-        <li>Fund a trip budget or monthly allowance via <span class="mono">linear_vesting</span>.</li>
-        <li>AI copilot pays x402 flight alerts &amp; lounges solo; taps you to co-sign emergency rebooking.</li>
-        <li>One-tap freeze after landing + auditable receipt trail.</li>
-      </ul>
+<!-- 5 WHO USES IT -->
+<section class="slide">
+  <div class="eyebrow">Real Users · Sharp Wedge</div>
+  <h2>Start with daily travelers.<br><span class="a">Scale to aviation &amp; space fleets.</span></h2>
+  <div class="row3">
+    <div class="card top-ok">
+      <div class="k">Daily Users</div>
+      <div class="card-title">AI Trip Wallet</div>
+      <p class="card-body">AI buys live FAA delay alerts and lounges under 10 ADA. Taps you to co-sign hotel rebooking. One-tap freeze when you land.</p>
     </div>
-    <div class="card">
-      <h3>Corporate Travel &amp; Aviation</h3>
-      <ul>
-        <li>Per-trip and per-crew caps with approved airline, hotel, and FBO vendor allowlists.</li>
-        <li>Works globally (Lagos, London, Dallas) with Cardano stablecoins and zero card borders.</li>
-      </ul>
+    <div class="card top-b">
+      <div class="k">Corporate &amp; Aviation</div>
+      <div class="card-title">Crew &amp; Travel Budgets</div>
+      <p class="card-body">Approved airline, hotel, and FBO vendor allowlists. Works globally from Lagos to New York with Cardano stablecoins.</p>
     </div>
-    <div class="card">
-      <h3>Drone &amp; Space Fleet Ops</h3>
-      <ul>
-        <li>Autonomous drone delivery &amp; satellite ground-station networks paying per-pass telemetry via x402.</li>
-        <li>Zero-delay circuit breaker freezes fleet spend during FAA Ground Stops or host breaches.</li>
-      </ul>
+    <div class="card top-g">
+      <div class="k">Autonomous Fleets</div>
+      <div class="card-title">Drones &amp; Ground Stations</div>
+      <p class="card-body">Machines pay per-pass telemetry via x402. Circuit breaker freezes spend during FAA Ground Stops or host breaches.</p>
     </div>
   </div>
-  <div class="card" style="margin-top:5.5mm">
-    <p class="big"><b>Two doors, one protocol:</b> Everyday travelers understand a capped AI trip wallet in 5 seconds, driving organic adoption. The exact same ContractsLibrary vaults power high-margin B2B custody for aviation ops, corporate travel, and DAO treasuries ($100M+ ADA).</p>
-  </div>
-  <div class="foot"><span>AegisVault · Users &amp; Market</span><span>5/8</span></div>
+  <div class="foot"><span>Same smart contracts serve consumers, travel teams, fleets, and DAO treasuries</span><span>5 / 8</span></div>
 </section>
 
 <!-- 6 BUSINESS MODEL -->
-<section class="slide s6">
-  <div class="eyebrow">Business Model &amp; Profitability</div>
-  <h2>Consumer funnel, <span class="a">high-margin B2B SaaS</span></h2>
-  <div class="grid3">
-    <div class="card tier tight">
-      <h3>Traveler / Open Core</h3>
-      <div class="price">$0 <small>or $9/mo alerts</small></div>
-      <ul><li>Self-custody trip vaults (open source)</li><li>0.25% fee on optional x402 relayer</li><li class="gold">Global consumer acquisition</li></ul>
+<section class="slide">
+  <div class="eyebrow">Business Model</div>
+  <h2>Free for travelers.<br><span class="a">Profitable on B2B custody.</span></h2>
+  <div class="row3">
+    <div class="card top-b">
+      <div class="k">Consumer</div>
+      <div class="price">$0 <small>/ $9 mo alerts</small></div>
+      <p class="card-body">Open-source trip vaults + <b>0.25%</b> fee on optional x402 relayer.</p>
     </div>
-    <div class="card tier tight">
-      <h3>Pro SaaS</h3>
-      <div class="price">$199<small>/mo per treasury</small></div>
-      <ul><li>Managed FAA/weather Guardian alerts</li><li>Policy analytics + x402 SDK</li><li>Compliance audit chain exports</li></ul>
+    <div class="card top-b">
+      <div class="k">Pro SaaS</div>
+      <div class="price">$199 <small>/ mo</small></div>
+      <p class="card-body">Managed FAA/weather Guardian alerts, x402 SDK, and audit exports.</p>
     </div>
-    <div class="card tier gold tight">
-      <h3 class="gold">Enterprise / Fleet</h3>
-      <div class="price">$1,500<small>/mo</small></div>
-      <ul><li>Custom withdraw-0 spend modules</li><li>Hosted relayer SLA + fleet dashboard</li><li>Hardware-wallet Guardian escalation</li></ul>
+    <div class="card top-g">
+      <div class="k">Enterprise / Fleet</div>
+      <div class="price">$1,500 <small>/ mo</small></div>
+      <p class="card-body">Custom spend modules, relayer SLA, and hardware-wallet Guardians.</p>
     </div>
   </div>
-  <div class="grid3" style="margin-top:5mm">
-    <div class="kpi"><div class="k">Monthly Infra Cost</div><div class="v">$1.5K<small style="font-size:10pt;color:var(--muted)">/mo</small></div><div class="d">Demeter + lean API hosting</div></div>
-    <div class="kpi"><div class="k">Break-Even Point</div><div class="v ok">8 Pro or 2 Ent</div><div class="d">Profitable fast as a lean team</div></div>
-    <div class="kpi"><div class="k">Year-1 Target ARR</div><div class="v gold">$280K+</div><div class="d">40 Pro + 10 Ent + consumer relay fees</div></div>
+  <div class="row3" style="margin-top:6mm;">
+    <div class="card"><div class="k">Monthly Infra</div><div class="big-num">$1.5K</div><div class="subline">Near-$0 Year-1 with startup credits</div></div>
+    <div class="card"><div class="k">Break-Even</div><div class="big-num ok">8 Pro</div><div class="subline">Or just 2 Enterprise teams</div></div>
+    <div class="card"><div class="k">Year-1 Target</div><div class="big-num g">$280K</div><div class="subline">40 Pro + 10 Enterprise + relay fees</div></div>
   </div>
-  <p class="sub" style="margin-top:4mm;font-size:10.8pt">Unit economics: ~85% gross margin at scale, combining recurring B2B custody SaaS with consumer relayer &amp; x402 settlement fees.</p>
-  <div class="foot"><span>AegisVault · Business Model</span><span>6/8</span></div>
+  <div class="foot"><span>~85% gross margin · backed by approved Atlas, Sentry, Backblaze, and Twingate startup credits</span><span>6 / 8</span></div>
 </section>
 
 <!-- 7 WHY CARDANO -->
 <section class="slide">
-  <div class="eyebrow">Why Cardano · Technical Moat</div>
-  <h2>Why this belongs on <span class="a">Cardano eUTxO</span></h2>
-  <div class="grid2">
-    <div class="card">
-      <h3>Cardano vs. EVM &amp; Traditional Rails</h3>
-      <ul>
-        <li><b>$0 wasted on blocked agent spends:</b> Plutus V3 validates deterministically off-chain before submission. A looping or hijacked AI agent does not burn gas on failed transactions.</li>
-        <li><b>No ERC-20 <span class="mono">approve()</span> exploits:</b> UTxO accounting exposes every input and output asset in one atomic transaction, so net-outflow allowlists hold down to 1 lovelace.</li>
-        <li><b>Withdraw-0 + CIP-33 composition:</b> <span class="mono">linear_vesting</span> and 4 guardrail spenders run together cheaply in one transaction via ContractsLibrary.</li>
-      </ul>
+  <div class="eyebrow">Why Cardano</div>
+  <h2>Built for <span class="a">Cardano eUTxO.</span></h2>
+  <div class="row3">
+    <div class="card top-ok">
+      <div class="k">Zero Wasted Gas</div>
+      <div class="big-num ok">$0</div>
+      <p class="card-body" style="margin-top:3mm;">Plutus V3 checks rules before submission. Blocked agent spends never burn fees.</p>
     </div>
-    <div class="card">
-      <h3>What Sets AegisVault Apart</h3>
-      <ul>
-        <li><b>Borderless from day one:</b> Works the same for a traveler in Lagos, London, or New York using ADA or Cardano stablecoins (USDM / USDA).</li>
-        <li><b>Asymmetric pause design:</b> Guardian freezes in 1 block with zero delay, but can never unfreeze or alter policies.</li>
-        <li><b>Working proof live today:</b> Preprod contracts + live FAA/orbital x402 feeds + real Plutus V3 sandbox you can test right now.</li>
-      </ul>
+    <div class="card top-b">
+      <div class="k">Exact Value Proof</div>
+      <div class="big-num a">1 lovelace</div>
+      <p class="card-body" style="margin-top:3mm;">UTxOs expose every input and output atomically. No ERC-20 approve drain bugs.</p>
+    </div>
+    <div class="card top-g">
+      <div class="k">Clean Composition</div>
+      <div class="big-num g">1 Tx</div>
+      <p class="card-body" style="margin-top:3mm;">Withdraw-0 + CIP-33 ref scripts run vesting and 4 guardrails together cheaply.</p>
     </div>
   </div>
-  <div class="foot"><span>AegisVault · Why Cardano</span><span>7/8</span></div>
+  <div class="foot"><span>Borderless global rails with ADA and Cardano stablecoins (USDM / USDA)</span><span>7 / 8</span></div>
 </section>
 
 <!-- 8 ROADMAP -->
 <section class="slide">
   <div class="eyebrow">90-Day Mainnet Plan</div>
-  <h2>From Preprod proof to <span class="a">mainnet launch</span></h2>
-  <div class="grid2">
-    <div class="card">
-      <h3 class="ok">Days 1 to 45: Harden</h3>
-      <ul>
-        <li class="ok">Smart contract audit &amp; review with <b>AlwaysTrue</b></li>
-        <li class="ok">Mobile Guardian tap-to-approve UX (Lace / Eternl / hardware wallets)</li>
-        <li class="ok">Publish TypeScript SDK + MCP / LangGraph travel &amp; fleet adapters</li>
+  <h2>Ship to mainnet <span class="a">in 90 days.</span></h2>
+  <div class="row2">
+    <div class="card top-ok">
+      <div class="k">Days 1 to 45 · Harden</div>
+      <ul class="list" style="margin-top:2mm;">
+        <li class="ok">Smart contract audit with <b>AlwaysTrue</b></li>
+        <li class="ok">Mobile Guardian tap-to-approve UX</li>
+        <li class="ok">Publish TypeScript SDK + MCP agent tools</li>
       </ul>
     </div>
-    <div class="card">
-      <h3 class="gold">Days 46 to 90: Ship</h3>
-      <ul>
-        <li class="gold">Deploy mainnet vaults with USDM support (Cardano Foundation $5K milestone)</li>
-        <li class="gold">Launch consumer AI Travel Trip Vault beta + <b>10 pilot B2B / DAO treasuries</b></li>
-        <li class="gold">Turn on managed x402 telemetry relayer &amp; Pro SaaS billing</li>
+    <div class="card top-g">
+      <div class="k">Days 46 to 90 · Launch</div>
+      <ul class="list" style="margin-top:2mm;">
+        <li class="g">Mainnet vaults with USDM support</li>
+        <li class="g">Consumer AI Trip Vault beta + <b>10 pilot treasuries</b></li>
+        <li class="g">Managed x402 relayer + Pro SaaS billing</li>
       </ul>
     </div>
   </div>
-  <div class="card" style="margin-top:6mm;text-align:center;padding:6mm 8mm;">
-    <div class="eyebrow" style="margin-bottom:2mm">AegisVault · Creative Grace</div>
-    <p class="big"><span class="num">AI agents are going to move real money.</span> AegisVault gives travelers and fleets hard Cardano limits they cannot bypass.</p>
-    <p class="mono" style="margin-top:3.5mm;font-size:10pt;color:var(--accent)">https://hackathon.creativegrace.tech/devX  ·  https://github.com/DrDanielGrace/aegis-vault</p>
+  <div class="card" style="margin-top:7mm;display:flex;justify-content:space-between;align-items:center;padding:6mm 8mm;">
+    <div>
+      <div class="card-title" style="margin-bottom:1mm;">AI agents will move real money. <span class="g">Give them hard limits.</span></div>
+      <div class="mono" style="font-size:10pt;color:var(--accent);">https://hackathon.creativegrace.tech/devX</div>
+    </div>
+    <div class="mono" style="font-size:9.5pt;color:var(--muted);text-align:right;">
+      github.com/DrDanielGrace/aegis-vault<br>Daniel Grace · Creative Grace
+    </div>
   </div>
-  <div class="foot"><span>Daniel Grace · Creative Grace · Cardano DevX Hackathon</span><span>8/8</span></div>
+  <div class="foot"><span>Creative Grace · Cardano DevX Hackathon</span><span>8 / 8</span></div>
 </section>
 
 </body></html>
