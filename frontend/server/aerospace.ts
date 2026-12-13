@@ -214,16 +214,40 @@ const TTL = 180_000; // 3 minutes
 let cache: { snap: AerospaceSnapshot; at: number } | null = null;
 let inflight: Promise<AerospaceSnapshot> | null = null;
 
+const HARD_TIMEOUT_MS = 9_000;
+
+function unavailableSnapshot(error: string): AerospaceSnapshot {
+  const retrievedAt = new Date().toISOString();
+  const core = {
+    retrievedAt,
+    faa: { mode: "unavailable" as const, updateTime: null, activeDelays: [], error },
+    launches: { mode: "unavailable" as const, upcoming: [], error },
+    weather: { mode: "unavailable" as const, stations: [], error },
+  };
+  return { ...core, snapshotHashHex: computeSnapshotHash(core) };
+}
+
 async function refresh(): Promise<AerospaceSnapshot> {
   if (!inflight) {
-    inflight = fetchAerospaceSnapshot()
-      .then((snap) => {
-        cache = { snap, at: Date.now() };
-        return snap;
-      })
-      .finally(() => {
-        inflight = null;
-      });
+    inflight = (async () => {
+      let snap: AerospaceSnapshot;
+      try {
+        // Hard race: even if an upstream socket wedges open despite the
+        // AbortSignal, the snapshot resolves within HARD_TIMEOUT_MS.
+        snap = await Promise.race([
+          fetchAerospaceSnapshot(),
+          new Promise<never>((_, reject) =>
+            setTimeout(() => reject(new Error("aerospace upstream hard timeout")), HARD_TIMEOUT_MS).unref(),
+          ),
+        ]);
+      } catch (err) {
+        snap = unavailableSnapshot(err instanceof Error ? err.message : String(err));
+      }
+      cache = { snap, at: Date.now() };
+      return snap;
+    })().finally(() => {
+      inflight = null;
+    });
   }
   return inflight;
 }
@@ -238,9 +262,11 @@ export async function getAerospaceFeedCached(
   return cache.snap;
 }
 
-/** Prime the cache on startup and keep it warm. */
+/** Prime the cache on startup and keep it warm. The first fetch is
+ * delayed past the boot window: tsx compilation and the red-team evaluator
+ * warm saturate the CPU for the first seconds, starving upstream sockets. */
 export function warmAerospaceCache(): void {
-  void refresh().catch(() => undefined);
+  setTimeout(() => void refresh().catch(() => undefined), 20_000).unref();
   setInterval(() => void refresh().catch(() => undefined), TTL).unref();
 }
 
