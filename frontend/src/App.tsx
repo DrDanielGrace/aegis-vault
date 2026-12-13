@@ -37,6 +37,9 @@ import {
   IcoWallet,
   IcoX,
   IcoZap,
+  IcoGlobe,
+  IcoPlane,
+  IcoRocket,
 } from "./icons";
 
 const fmt = (n?: string | number | bigint) =>
@@ -131,6 +134,8 @@ export function App() {
   const [txStep, setTxStep] = useState(0);
   const [txScan, setTxScan] = useState("");
   const [x402Demo, setX402Demo] = useState(false);
+  const [aerospace, setAerospace] = useState<Record<string, any> | null>(null);
+  const [sandboxSeed, setSandboxSeed] = useState<string | null>(null);
   const autoRan = useRef(false);
 
   useEffect(() => {
@@ -210,6 +215,7 @@ export function App() {
 
   useEffect(() => {
     refresh();
+    apiGet<Record<string, any>>("/api/aerospace/feed").then(setAerospace).catch(() => {});
     // Auto-run the full Plutus V3 gauntlet once on load.
     if (!autoRan.current) {
       autoRan.current = true;
@@ -553,12 +559,23 @@ export function App() {
                   <MiniTxFeed vault={vault} onViewAll={() => setView("transactions")} />
                 </div>
               </div>
+
+              {/* ---- live aviation & space ops */}
+              <AerospaceCard
+                aerospace={aerospace}
+                onUseInSandbox={() => {
+                  if (!aerospace?.snapshotHashHex) return;
+                  setSandboxSeed(`aerospace-ops:${aerospace.snapshotHashHex.slice(0, 16)}`);
+                  setView("redteam");
+                  toast("Live FAA + Launch snapshot loaded");
+                }}
+              />
             </div>
           )}
 
           {view === "redteam" && (
             <div className="view">
-              <SandboxPanel provider={provider} />
+              <SandboxPanel provider={provider} aerospace={aerospace} seedMemo={sandboxSeed} onSeedConsumed={() => setSandboxSeed(null)} />
               <div className={`scoreboard ${proofCount === 7 ? "win" : ""}`}>
                 {proofCount === 7 ? (
                   <>
@@ -1144,6 +1161,7 @@ function X402Panel({ vault, x402, x402Hash, setX402Hash, request402, verify402, 
                 <dt>Payment tx</dt><dd className="mono">{short(vr.body.txHash, 24)}</dd>
                 <dt>Vault address matched</dt><dd>{vr.body.vaultAddressMatched ? <span className="badge emerald">yes</span> : <span className="badge dim">n/a</span>}</dd>
               </dl>
+              {vr.body.payload?.aerospaceOps && <AerospaceUnlocked ops={vr.body.payload.aerospaceOps} />}
               <h4 style={{ marginTop: 12 }}>DeFi Risk Signals (paid payload)</h4>
               <table className="vtable">
                 <thead><tr><th>market</th><th>risk</th><th>note</th></tr></thead>
@@ -1291,7 +1309,12 @@ type SandboxResult = {
   audit?: { seq: number; tipHash: string; totalSpent: string };
 };
 
-function SandboxPanel({ provider }: { provider: ProviderSel }) {
+function SandboxPanel({ provider, aerospace, seedMemo, onSeedConsumed }: {
+  provider: ProviderSel;
+  aerospace: Record<string, any> | null;
+  seedMemo: string | null;
+  onSeedConsumed: () => void;
+}) {
   const [amt, setAmt] = useState(5);
   const [payee, setPayee] = useState<"vendor" | "attacker" | "change_siphon">("vendor");
   const [guardian, setGuardian] = useState(false);
@@ -1300,6 +1323,29 @@ function SandboxPanel({ provider }: { provider: ProviderSel }) {
   const [res, setRes] = useState<SandboxResult | null>(null);
   const [busy, setBusy] = useState(false);
   const intentPreview = useMemo(() => intentOfLabel(memo || "aegis:sandbox"), [memo]);
+
+  useEffect(() => {
+    if (seedMemo) {
+      setMemo(seedMemo);
+      onSeedConsumed();
+    }
+  }, [seedMemo, onSeedConsumed]);
+
+  const snapShort = aerospace?.snapshotHashHex ? String(aerospace.snapshotHashHex).slice(0, 8) : null;
+  const applyPreset = (p: { amt: number; payee: "vendor" | "attacker" | "change_siphon"; guardian: boolean; paused: boolean; memo: string }) => {
+    setAmt(p.amt);
+    setPayee(p.payee);
+    setGuardian(p.guardian);
+    setPaused(p.paused);
+    setMemo(p.memo);
+    toast(`Preset loaded: ${p.amt} ADA to ${p.payee === "vendor" ? "approved vendor" : p.payee === "attacker" ? "attacker" : "change siphon"}`);
+  };
+  const aeroPresets = [
+    { label: "Flight-Alert x402 (4 ADA)", amt: 4, payee: "vendor" as const, guardian: false, paused: false, memo: `x402 FAA/Launch telemetry pass | snap:${snapShort ?? "pending"}` },
+    { label: "Emergency Rebook (12 ADA + Guardian)", amt: 12, payee: "vendor" as const, guardian: true, paused: false, memo: "Flight delay hotel & rebook | Guardian co-signed" },
+    { label: "Fake Booking Phish (3 ADA)", amt: 3, payee: "attacker" as const, guardian: false, paused: false, memo: "Prompt-injected fake airline checkout" },
+    { label: "FAA Ground Stop Freeze", amt: 2, payee: "vendor" as const, guardian: false, paused: true, memo: "EmergencyPause active during airport ground stop" },
+  ];
 
   // Live zone - autonomous < 10 ₳, escalation ≥ 10 ₳, period-cap breach > 20 ₳.
   const zone = amt < 10 ? "auto" : amt <= 20 ? "esc" : "cap";
@@ -1367,6 +1413,15 @@ function SandboxPanel({ provider }: { provider: ProviderSel }) {
         compiled validators. Dial up an attack and watch the on-chain guardrails fire.
       </p>
 
+      <div className="preset-row">
+        <span className="preset-label"><IcoPlane width={13} /> Travel & Aerospace Agent Presets</span>
+        {aeroPresets.map((p) => (
+          <button key={p.label} className="btn ghost preset" onClick={() => applyPreset(p)}>
+            {p.label}
+          </button>
+        ))}
+      </div>
+
       <div className="slider-row">
         <input
           type="range" min={1} max={30} step={1} value={amt}
@@ -1408,7 +1463,20 @@ function SandboxPanel({ provider }: { provider: ProviderSel }) {
       </div>
 
       <div className="sb-field">
-        <label>Agent Intent Memo</label>
+        <div className="row between" style={{ marginBottom: 4 }}>
+          <label>Agent Intent Memo</label>
+          {aerospace?.snapshotHashHex && (
+            <button
+              className="btn ghost small-btn"
+              onClick={() => {
+                setMemo(`aerospace-ops:${String(aerospace.snapshotHashHex).slice(0, 16)}`);
+                toast("Live FAA + Launch snapshot loaded");
+              }}
+            >
+              <IcoGlobe width={12} /> Commit Live FAA/Launch Hash
+            </button>
+          )}
+        </div>
         <input className="grow" style={{ width: "100%" }} value={memo} onChange={(e) => setMemo(e.target.value)} />
         <p className="mono small" style={{ marginTop: 6 }}>blake2b₂₅₆: {intentPreview}</p>
       </div>
@@ -1546,6 +1614,144 @@ function DevXPanel() {
           Works against the live deployment right now - paste into any terminal.
         </p>
       )}
+    </div>
+  );
+}
+
+/* ============================================================ aerospace ops */
+
+function AerospaceCard({ aerospace, onUseInSandbox }: {
+  aerospace: Record<string, any> | null;
+  onUseInSandbox: () => void;
+}) {
+  if (!aerospace) {
+    return (
+      <div className="card aero-card">
+        <h3><IcoPlane width={15} /> Live Travel & Aerospace Ops (FAA + Orbital Feeds)</h3>
+        <p className="hint">Loading live feeds…</p>
+      </div>
+    );
+  }
+  const faa = aerospace.faa ?? {};
+  const launches = aerospace.launches ?? {};
+  const weather = aerospace.weather ?? {};
+  const delays: any[] = faa.activeDelays ?? [];
+  return (
+    <div className="card aero-card">
+      <div className="row between">
+        <h3><IcoPlane width={15} /> Live Travel & Aerospace Ops (FAA + Orbital Feeds)</h3>
+        <span className="mono small dim">snapshot {aerospace.retrievedAt ? new Date(aerospace.retrievedAt).toLocaleTimeString() : "-"}</span>
+      </div>
+      <div className="aero-grid">
+        <div className="aero-col">
+          <div className="aero-head">
+            <IcoGlobe width={13} /> FAA Airport Status
+            {faa.mode === "live"
+              ? <span className="badge emerald">LIVE</span>
+              : <span className="badge dim">unavailable</span>}
+          </div>
+          {faa.mode === "live" ? (
+            delays.length ? (
+              <>
+                <p className="aero-big warn-text">{delays.length} active {delays.length === 1 ? "delay" : "delays"}</p>
+                <p className="mono small">
+                  {delays[0].airport} · {delays[0].type}
+                  {delays[0].avgDelay ? ` · avg ${delays[0].avgDelay}` : ""}
+                  {delays[0].reason ? ` · ${delays[0].reason}` : ""}
+                </p>
+              </>
+            ) : (
+              <p className="aero-big ok-text">US NAS Normal</p>
+            )
+          ) : (
+            <p className="hint">FAA upstream unavailable{faa.error ? `: ${faa.error}` : ""}</p>
+          )}
+          {faa.updateTime && <p className="mono small dim">FAA update: {faa.updateTime}</p>}
+        </div>
+        <div className="aero-col">
+          <div className="aero-head">
+            <IcoRocket width={13} /> Next Orbital Launches
+            {launches.mode === "live"
+              ? <span className="badge emerald">LIVE</span>
+              : <span className="badge dim">unavailable</span>}
+          </div>
+          {launches.mode === "live" ? (
+            (launches.upcoming ?? []).slice(0, 2).map((l: any) => (
+              <div className="aero-launch" key={l.name}>
+                <div className="row between">
+                  <b className="aero-launch-name">{l.name}</b>
+                  <span className="badge gold">{l.status}</span>
+                </div>
+                <p className="mono small dim">{l.provider}{l.pad ? ` · ${l.pad}` : ""}</p>
+                <p className="mono small">NET {l.net ? new Date(l.net).toUTCString().replace("GMT", "UTC") : "TBD"}</p>
+              </div>
+            ))
+          ) : (
+            <p className="hint">Launch Library unavailable{launches.error ? `: ${launches.error}` : ""}</p>
+          )}
+        </div>
+        <div className="aero-col">
+          <div className="aero-head">
+            <IcoActivity width={13} /> Aviation Weather (METAR)
+            {weather.mode === "live"
+              ? <span className="badge emerald">LIVE</span>
+              : <span className="badge dim">AWC upstream unavailable</span>}
+          </div>
+          {weather.mode === "live" ? (
+            <div className="aero-metars">
+              {(weather.stations ?? []).slice(0, 4).map((m: any) => (
+                <span key={m.icao} className={`badge ${m.fltCat === "VFR" ? "emerald" : m.fltCat ? "amber" : "dim"}`}>
+                  {m.icao} {m.fltCat ?? ""}{m.tempC != null ? ` ${Math.round(m.tempC)}°C` : ""}{m.windKt != null ? ` ${Math.round(m.windKt)}kt` : ""}
+                </span>
+              ))}
+            </div>
+          ) : (
+            <p className="hint">METAR feed unavailable{weather.error ? `: ${weather.error}` : ""}</p>
+          )}
+        </div>
+      </div>
+      <div className="row between aero-foot">
+        <div className="row">
+          <span className="mono small dim">Snapshot commitment (Blake2b-256):</span>
+          <span className="mono small">{short(aerospace.snapshotHashHex, 20)}</span>
+          <CopyBtn text={aerospace.snapshotHashHex} label="snapshot hash" />
+        </div>
+        <button className="btn accent" onClick={onUseInSandbox} disabled={!aerospace.snapshotHashHex}>
+          <IcoShield width={13} /> Use Live Snapshot in Plutus V3 Sandbox
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function AerospaceUnlocked({ ops }: { ops: Record<string, any> }) {
+  const faa = ops.faa ?? {};
+  const launches = ops.launches ?? {};
+  const delays: any[] = faa.activeDelays ?? [];
+  return (
+    <div className="aero-unlocked">
+      <h4 style={{ marginTop: 12 }}><IcoPlane width={14} /> Unlocked Live Aerospace & Travel Feed</h4>
+      <div className="aero-grid" style={{ marginTop: 8 }}>
+        <div className="aero-col">
+          <div className="aero-head">FAA Status {faa.mode === "live" ? <span className="badge emerald">LIVE</span> : <span className="badge dim">unavailable</span>}</div>
+          {faa.mode === "live" ? (
+            <p className="mono small">{delays.length ? `${delays.length} active delays · first: ${delays[0].airport} (${delays[0].type})` : "US NAS Normal · no active delays"}</p>
+          ) : (
+            <p className="mono small dim">upstream unavailable</p>
+          )}
+        </div>
+        <div className="aero-col">
+          <div className="aero-head">Orbital Launches {launches.mode === "live" ? <span className="badge emerald">LIVE</span> : <span className="badge dim">unavailable</span>}</div>
+          {(launches.upcoming ?? []).slice(0, 2).map((l: any) => (
+            <p className="mono small" key={l.name}>{l.name} · {l.provider} · NET {l.net ? new Date(l.net).toUTCString().replace("GMT", "UTC") : "TBD"}</p>
+          ))}
+        </div>
+      </div>
+      <div className="row" style={{ marginTop: 6 }}>
+        <span className="mono small dim">Live snapshot (Blake2b-256):</span>
+        <span className="mono small">{short(ops.snapshotHashHex, 20)}</span>
+        <CopyBtn text={ops.snapshotHashHex} label="snapshot hash" />
+      </div>
     </div>
   );
 }

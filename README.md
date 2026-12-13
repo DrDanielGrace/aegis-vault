@@ -1,31 +1,33 @@
 # AegisVault
 
-**On-chain guardrail smart wallet and treasury for autonomous AI agents on Cardano.**
+**On-chain guardrail smart wallet and treasury for autonomous AI agents on Cardano, starting with Travel, Aviation, and Aerospace Ops.**
 
-AegisVault lets software agents pay approved vendors, rebalance treasuries, and settle `x402` machine-commerce invoices on their own, while Plutus V3 validators reject any bad spend on-chain before it can land. The rules live on the Cardano ledger, not on an off-chain server that someone with a stolen key can bypass.
+AegisVault lets everyday travelers and autonomous operations teams give an AI agent a real spending wallet with hard rules enforced by Plutus V3 validators on Cardano. Small routine spends (like x402 live FAA delay alerts, aviation weather, or orbital telemetry) execute automatically under 10 ADA; big spends (like emergency hotel or flight rebooking) require Guardian co-signature; unapproved addresses are blocked on-chain; and a 0-delay Guardian `EmergencyPause` freezes the wallet in one block.
 
 - **Live Command Center:** https://hackathon.creativegrace.tech/devX
 - **Team:** Daniel Grace (Creative Grace, solo builder)
 - **Hackathon:** Cardano DevX Hackathon
 - **Spec:** [`spec/aegis-vault.md`](spec/aegis-vault.md) · **Pitch:** [`pitch/AegisVault-Pitch.pdf`](pitch/AegisVault-Pitch.pdf)
 
-## Why it exists
+## Why it exists and who uses it
 
-Autonomous agents and DAO ops bots need signing keys to transact. If an agent holds a raw private key, one prompt injection, leaked key, or hacked server can drain the whole treasury in one transaction. Standard multisigs are too slow for micropayments and high-frequency ops. AegisVault puts an on-chain policy stack between the agent and the funds: the wallet only spends when every guardrail validator evaluates to `True`.
+- **Daily users (AI Travel & Flight-Disruption Wallet):** When a flight gets delayed or cancelled during an FAA Ground Stop or storm, you want your AI travel agent to buy live delay alerts, lounge access, or emergency rebooking while you are in the air or asleep. Nobody wants to hand an AI a raw credit card or raw private key. AegisVault lets any user fund a trip budget (or monthly allowance streamed via `linear_vesting`), cap hourly and lifetime spend, whitelist trusted vendors, require a tap-to-approve Guardian signature above 10 ADA, and freeze the wallet in one click after landing.
+- **Enterprise & Aerospace Fleets (B2B SaaS):** The exact same on-chain protocol secures corporate travel budgets, charter aviation ops, drone delivery fleets, and satellite ground-station networks where software agents pay APIs and suppliers 24/7.
+- **Why Cardano (not Stripe or EVM):** Virtual cards are locked out of most countries and charge 2.9% + $0.30 (killing $0.10 to $2.00 x402 agent micropayments). On Ethereum or Solana, a looping AI agent pays real gas on every reverted transaction and faces ERC-20 `approve()` drain risks. On Cardano's eUTxO model, Plutus V3 guardrails evaluate deterministically **before** submission (rejected agent spends cost $0), and `aegis_guard_spender` checks exact net input-vs-output value flow across every address in one atomic transaction.
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-    AG[AI Agent<br/>key: agent] -->|spend request| W[smart_wallet UTxO]
+    AG[AI Travel / Fleet Agent<br/>key: agent] -->|spend request| W[smart_wallet UTxO]
     W --> G[aegis_guard_spender]
     W --> A[aegis_audit_spender]
     W --> P[lovelace_spending_period_limit]
     W --> F[fee_cap]
     G -->|reads| S[aegis_policy_settings<br/>NFT state UTxO]
-    GU[Guardian<br/>key: guardian] -->|EmergencyPause /<br/>escalation co-sign| S
+    GU[User / Flight-Director Guardian<br/>key: guardian] -->|EmergencyPause /<br/>escalation co-sign| S
     V[linear_vesting] -->|atomic claim| W
-    W -->|allowlisted net outflow| VENDOR[vendor]
+    W -->|allowlisted net outflow| VENDOR[approved travel / telemetry vendor]
 ```
 
 All spenders attach through the **withdraw-0 pattern** (stake-credential scripts). A single vault spend runs guard, audit, period-limit, and fee-cap checks together in one transaction with deterministic pre-flight validation.
@@ -38,7 +40,7 @@ Both `contracts-library-aiken` v0.2.0 (on-chain) and `@contracts-library/meshjs`
 |---|---|
 | `smart_wallet` | Vault UTxO holding treasury + wallet NFT; spend gated by withdraw-0 spenders |
 | `settings` | NFT-locked `{current, next, next_apply}` state machine with propose/apply auth |
-| `linear_vesting` | Timelocked vesting with beneficiary claim + locker recovery |
+| `linear_vesting` | Timelocked vesting with beneficiary claim + locker recovery (streams trip/fleet runway) |
 | `lovelace_spending_period_limit` | Rolling per-period outflow cap (20 ADA / 1h) |
 | `fee_cap` | Maximum transaction fee bound (5 ADA) |
 
@@ -52,8 +54,9 @@ Both `contracts-library-aiken` v0.2.0 (on-chain) and `@contracts-library/meshjs`
 | CIP-33 reference scripts | All 4 spenders deployed as reference scripts to keep recurring agent settlements cheap |
 | `claimVestingIntoVault` | Single atomic transaction that claims vested ADA directly into the vault |
 | `aegis_properties.test.ak` | 5 property-based fuzz suites x 100 runs (500 checks) on top of 38 unit tests |
-| Plutus V3 Red-Team & Sandbox | 7 preset attack/happy-path proofs plus an interactive sandbox (custom ADA amount, payee mode, Guardian & Pause toggles) running the real compiled Plutus V3 scripts via `OfflineEvaluatorScalus` |
-| x402 payment gateway | HTTP 402 challenge verified live against real Cardano Preprod transactions (`HTTP 402 -> HTTP 200`) |
+| Live Aviation & Space Ops Feed | Real live FAA NAS airport delays, Launch Library 2 upcoming orbital launches, and Aviation Weather Center METAR hashed with Blake2b-256 (`GET /api/aerospace/feed`) for direct on-chain intent commitment |
+| Plutus V3 Red-Team & Sandbox | 7 preset attack/happy-path proofs plus an interactive sandbox with 1-click Travel & Aerospace presets (`Flight-Alert x402`, `Emergency Rebook`, `Fake Booking Phish`, `FAA Ground Stop Freeze`) running the real compiled Plutus V3 scripts via `OfflineEvaluatorScalus` |
+| x402 payment gateway | HTTP 402 challenge verified live against Cardano Preprod (`HTTP 402 -> HTTP 200`), unlocking live FAA + orbital launch telemetry and DeFi risk signals |
 | Command Center (`/devX`) | Editorial SaaS Flight Deck with 7 workspace views, animated radial cap gauges, `<5ms` pre-warmed API cache, 15s live Preprod sync, CIP-30 wallet actions, and DevX Quickstart (MeshJS / cURL / MCP) |
 
 ## Live Cardano Preprod Deployment
@@ -99,15 +102,15 @@ The vault is left **live and inspectable**: paused by the guardian proof, with a
 
 ```bash
 just build            # Aiken -> blueprint/plutus.json, MeshJS tsc, Vite UI
-just test             # 538 on-chain checks + off-chain suite + 12 Plutus V3 red-team/sandbox/x402 tests
+just test             # 538 on-chain checks + off-chain suite + 18 frontend Plutus V3/x402/aerospace tests
 just deploy-preprod   # deploy + prove the vault live on Cardano Preprod
 just frontend         # Command Center -> http://localhost:4173 (also serves /devX)
 just clean
 ```
 
-- **`just test`** runs `just test-on-chain` (38 unit + 5x100 fuzz = **538 checks**), `just test-off-chain` (21 unit/integration tests), and `just test-frontend` (12 real Plutus V3 red-team, custom sandbox, and x402 tests). `just test-integration` runs the full ephemeral Yaci DevKit E2E (12/12 scenarios).
+- **`just test`** runs `just test-on-chain` (38 unit + 5x100 fuzz = **538 checks**), `just test-off-chain` (21 unit/integration tests), and `just test-frontend` (18 real Plutus V3 red-team, custom sandbox, x402, and FAA/aerospace tests). `just test-integration` runs the full ephemeral Yaci DevKit E2E (12/12 scenarios).
 - **`just deploy-preprod`** needs `MNEMONIC` plus one provider key (`DEMETER_API_KEY` preferred, or `BLOCKFROST_API_KEY` / `KOIOS_API_KEY`). See [`off-chain/.env.example`](off-chain/.env.example). Passing `--dry-run` validates env and connectivity without spending.
-- **`just frontend`** reads `frontend/.env[.local]` and falls back to `../off-chain/.env.local`. See [`frontend/.env.example`](frontend/.env.example). Demeter is the default provider, and Blockfrost, Koios, or custom URLs can be switched inside the UI. `GET /api/vault/state` serves pre-warmed live Preprod state (`chainTip`, labeled `liveTxs`, verified audit chain) with 15-second background refresh; `POST /api/redteam/custom` runs custom spend parameters against the compiled Plutus V3 validators; `GET /api/x402/intelligence` issues an HTTP 402 challenge and verifies paying transactions via `?txHash=`.
+- **`just frontend`** reads `frontend/.env[.local]` and falls back to `../off-chain/.env.local`. See [`frontend/.env.example`](frontend/.env.example). Demeter is the default provider, and Blockfrost, Koios, or custom URLs can be switched inside the UI. `GET /api/vault/state` and `GET /api/aerospace/feed` serve pre-warmed live snapshots in single-digit milliseconds; `POST /api/redteam/custom` runs custom spend parameters against the compiled Plutus V3 validators; `GET /api/x402/intelligence` issues an HTTP 402 challenge and unlocks live FAA + orbital launch data on `?txHash=`.
 
 ## Layout
 
@@ -116,7 +119,7 @@ aegis-vault/
 ├── Justfile                 # build / test / deploy-preprod / frontend
 ├── on-chain/                # Aiken validators + 38 unit tests + 500 fuzz checks
 ├── off-chain/               # MeshJS SDK + deploy-preprod + integration suites
-├── frontend/                # Vite/React Flight Deck UI + Node API (red-team, sandbox, x402, live sync)
+├── frontend/                # Vite/React Flight Deck UI + Node API (red-team, sandbox, x402, FAA/orbital feeds)
 ├── devnet/                  # Yaci DevKit local chain
 ├── deployment/preprod.json  # Live Preprod deployment record
 ├── blueprint/               # CIP-57 blueprint (build artifact)

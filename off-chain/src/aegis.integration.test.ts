@@ -237,7 +237,7 @@ class DevnetEvaluator implements IEvaluator {
   readonly acceptsKnownUtxos = true;
   private inner?: Promise<OfflineEvaluatorScalus>;
 
-  constructor(private readonly fetcher: IFetcher) {}
+  constructor(private readonly fetcher: IFetcher, private readonly slots: SlotConfig) {}
 
   evaluateTx(
     tx: string,
@@ -245,7 +245,7 @@ class DevnetEvaluator implements IEvaluator {
     additionalTxs?: string[],
   ): Promise<Omit<Action, "data">[]> {
     this.inner ??= (async () => {
-      const { zeroTime, zeroSlot, slotLength } = await devnetSlotConfig();
+      const { zeroTime, zeroSlot, slotLength } = this.slots;
       return new OfflineEvaluatorScalus(
         this.fetcher,
         "testnet",
@@ -259,18 +259,33 @@ class DevnetEvaluator implements IEvaluator {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-async function waitForTx(provider: YaciProvider, txHash: string, timeoutMs = 90_000): Promise<void> {
+async function waitForTx(provider: YaciProvider, txHash: string, syncAddresses: string[] = [], timeoutMs = 90_000): Promise<void> {
   const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline) {
+  for (;;) {
+    if (Date.now() >= deadline) throw new Error(`tx ${txHash} not on-chain within ${timeoutMs}ms`);
     try {
       const outs = await provider.fetchUTxOs(txHash);
-      if (outs.length > 0) return;
+      if (outs.length > 0) break;
     } catch {
       // not indexed yet
     }
     await sleep(2000);
   }
-  throw new Error(`tx ${txHash} not on-chain within ${timeoutMs}ms`);
+  // Yaci Store's address UTxO index lags the tx index by a block or two.
+  // Wait until every sync address that received an output in this tx shows
+  // it in fetchAddressUTxOs before letting the next step build on top.
+  for (const addr of new Set(syncAddresses)) {
+    for (;;) {
+      if (Date.now() >= deadline) throw new Error(`address index for ${addr.slice(0, 24)}… did not reflect ${txHash} within ${timeoutMs}ms`);
+      try {
+        const addrUtxos = await provider.fetchAddressUTxOs(addr);
+        if (addrUtxos.some((u) => u.input.txHash === txHash)) break;
+      } catch {
+        // index not caught up yet
+      }
+      await sleep(2000);
+    }
+  }
 }
 
 interface Account {
@@ -319,8 +334,7 @@ async function scriptOutputOf(provider: YaciProvider, txHash: string, scriptAddr
   return found;
 }
 
-async function devnetTxBuilder(provider: YaciProvider): Promise<TxBuilder> {
-  const slots = await devnetSlotConfig();
+async function devnetTxBuilder(provider: YaciProvider, slots: SlotConfig): Promise<TxBuilder> {
   return new TxBuilder({
     network: customNetwork({
       networkId: NETWORK_ID,
@@ -329,16 +343,16 @@ async function devnetTxBuilder(provider: YaciProvider): Promise<TxBuilder> {
       epochLength: slots.epochLength,
     }),
     provider,
-    evaluator: new DevnetEvaluator(provider),
+    evaluator: new DevnetEvaluator(provider, slots),
   } as ConstructorParameters<typeof TxBuilder>[0]);
 }
 
-async function buildWith(provider: YaciProvider, payer: Account, parts: PartsInput, utxos?: UTxO[]): Promise<string> {
-  const builder = await devnetTxBuilder(provider);
+async function buildWith(provider: YaciProvider, slots: SlotConfig, payer: Account, parts: PartsInput, utxos?: UTxO[]): Promise<string> {
+  const builder = await devnetTxBuilder(provider, slots);
   const { tx } = await builder.build(parts, {
     payer: {
       changeAddress: payer.address,
-      utxos: utxos ?? (await payer.wallet.getUtxos()),
+      utxos: utxos ?? (await provider.fetchAddressUTxOs(payer.address)),
     },
   });
   return tx;
@@ -454,14 +468,14 @@ describe.skipIf(!canRun)("AegisVault devnet round-trip (Yaci)", () => {
       next: null,
       nextApply: null,
     };
-    const cfgLaunchTx = await buildWith(provider, admin, launchParts({
+    const cfgLaunchTx = await buildWith(provider, slots, admin, launchParts({
       script: walletConfigScript,
       seedUtxo: settingsSeed,
       datum: walletConfig,
       applyAuth: { kind: "key", hash: admin.keyHash },
     }));
     const cfgHash = await signAndSubmit(admin, cfgLaunchTx);
-    await waitForTx(provider, cfgHash);
+    await waitForTx(provider, cfgHash, [admin.address]);
     const cfgUtxo = await scriptOutputOf(provider, cfgHash, walletConfigAddr);
 
     // ===================================== 2. aegis_policy_settings launch
@@ -488,14 +502,14 @@ describe.skipIf(!canRun)("AegisVault devnet round-trip (Yaci)", () => {
       next: null,
       nextApply: null,
     };
-    const polLaunchTx = await buildWith(provider, admin, launchParts({
+    const polLaunchTx = await buildWith(provider, slots, admin, launchParts({
       script: policyScript,
       seedUtxo: policySeed,
       datum: policyDatum,
       applyAuth: { kind: "key", hash: admin.keyHash },
     }));
     const polHash = await signAndSubmit(admin, polLaunchTx);
-    await waitForTx(provider, polHash);
+    await waitForTx(provider, polHash, [admin.address]);
     let policyUtxo = await scriptOutputOf(provider, polHash, policyAddr);
 
     // ================================ 3. smart_wallet mint w/ 4 spenders
@@ -574,7 +588,7 @@ describe.skipIf(!canRun)("AegisVault devnet round-trip (Yaci)", () => {
             u.input.outputIndex === walletSeed.input.outputIndex
           ),
       );
-      const storeTx = await buildWith(provider, admin, group.map((k) =>
+      const storeTx = await buildWith(provider, slots, admin, group.map((k) =>
         output({
           label: `store_${k}`,
           address: admin.address,
@@ -583,7 +597,7 @@ describe.skipIf(!canRun)("AegisVault devnet round-trip (Yaci)", () => {
         }),
       ), storeInputs);
       const storeHash = await signAndSubmit(admin, storeTx);
-      await waitForTx(provider, storeHash);
+      await waitForTx(provider, storeHash, [admin.address]);
       const outs = await provider.fetchUTxOs(storeHash);
       // scriptRef outputs were created in `group` order; the change output
       // carries no scriptRef.
@@ -603,7 +617,7 @@ describe.skipIf(!canRun)("AegisVault devnet round-trip (Yaci)", () => {
     // Mint: registers all four spenders' stake credentials, referencing the
     // store UTxOs instead of attaching the scripts (replicates walletMintParts
     // with reference-based registration to stay under the tx-size limit).
-    const mintTx = await buildWith(provider, admin, [
+    const mintTx = await buildWith(provider, slots, admin, [
       authorizationParts({ kind: "key", hash: admin.keyHash }, undefined),
       registerSpenderRef(guardScript, scriptStore.guard),
       registerSpenderRef(auditScript, scriptStore.audit),
@@ -626,7 +640,14 @@ describe.skipIf(!canRun)("AegisVault devnet round-trip (Yaci)", () => {
       }),
     ]);
     const mintHash = await signAndSubmit(admin, mintTx);
-    await waitForTx(provider, mintHash);
+    await waitForTx(provider, mintHash, [admin.address]);
+    // The mint registers all four spenders' stake credentials; spend txs need
+    // those settled on the node. Wait one extra block after confirmation.
+    {
+      const s0 = (await chainTip()).slot;
+      const deadline = Date.now() + 60_000;
+      while ((await chainTip()).slot <= s0 && Date.now() < deadline) await sleep(1500);
+    }
     let walletUtxo = await scriptOutputOf(provider, mintHash, walletAddr);
 
     // ========================== 4. vesting lock + atomic claim into vault
@@ -639,13 +660,13 @@ describe.skipIf(!canRun)("AegisVault devnet round-trip (Yaci)", () => {
       endTime: nowMs - 60_000, // fully vested already -> claim releases all 30 ADA
       recoveryTime: nowMs + 86_400_000,
     };
-    const lockTx = await buildWith(provider, admin, lockParts({ datum: vestingDatum }));
+    const lockTx = await buildWith(provider, slots, admin, lockParts({ datum: vestingDatum }));
     const lockHash = await signAndSubmit(admin, lockTx);
-    await waitForTx(provider, lockHash);
+    await waitForTx(provider, lockHash, [admin.address]);
 
     const vestingUtxo = await scriptOutputOf(provider, lockHash, vestingScriptAddress(NETWORK_ID));
 
-    const claimTx = await buildWith(provider, agent, claimVestingIntoVaultParts({
+    const claimTx = await buildWith(provider, slots, agent, claimVestingIntoVaultParts({
       vestingUtxo,
       vestingDatum,
       walletScript,
@@ -654,7 +675,7 @@ describe.skipIf(!canRun)("AegisVault devnet round-trip (Yaci)", () => {
       validFrom: nowMs - 30_000,
     }));
     const claimHash = await signAndSubmit(agent, claimTx);
-    await waitForTx(provider, claimHash);
+    await waitForTx(provider, claimHash, [agent.address]);
     walletUtxo = await scriptOutputOf(provider, claimHash, walletAddr);
     expect(lovelaceOf(walletUtxo)).toBeGreaterThanOrEqual(30_000_000n);
 
@@ -669,12 +690,25 @@ describe.skipIf(!canRun)("AegisVault devnet round-trip (Yaci)", () => {
       intent: string;
       includeGuardian?: boolean;
     }) {
-      const tip = await chainTip();
-      const slot = Math.ceil(
+      let tip = await chainTip();
+      let slot = Math.ceil(
         (tip.time * 1000 - slots.zeroTime) / slots.slotLength,
       ) + slots.zeroSlot;
-      const from = slotStartMs(slot, slots);
-      const until = slotStartMs(slot + 120, slots);
+      let from = slotStartMs(slot, slots);
+      // The rolling period validator requires upper <= period_end(lower).
+      // In the last seconds of an hour the +120 slot upper bound crosses the
+      // boundary, so wait for the next period instead of crossing it.
+      let periodEnd = (Math.floor(from / PERIOD_INTERVAL_MS) + 1) * PERIOD_INTERVAL_MS;
+      if (periodEnd - from < 15_000) {
+        await sleep((periodEnd - from) + 2_000);
+        tip = await chainTip();
+        slot = Math.ceil(
+          (tip.time * 1000 - slots.zeroTime) / slots.slotLength,
+        ) + slots.zeroSlot;
+        from = slotStartMs(slot, slots);
+        periodEnd = (Math.floor(from / PERIOD_INTERVAL_MS) + 1) * PERIOD_INTERVAL_MS;
+      }
+      const until = Math.min(slotStartMs(slot + 120, slots), periodEnd - slots.slotLength);
       return aegisSpendParts({
         script: walletScript,
         walletUtxo,
@@ -709,13 +743,13 @@ describe.skipIf(!canRun)("AegisVault devnet round-trip (Yaci)", () => {
 
     // =========== 5. Spend #1 — 4 ADA agent->vendor, intent committed
     const intent1 = "01".repeat(32);
-    const spend1Tx = await buildWith(provider, agent, await buildSpend({
+    const spend1Tx = await buildWith(provider, slots, agent, await buildSpend({
       payoutLovelace: 4_000_000n,
       payoutAddress: vendor.enterpriseAddress,
       intent: intent1,
     }));
     const spend1Hash = await signAndSubmit(agent, spend1Tx);
-    await waitForTx(provider, spend1Hash);
+    await waitForTx(provider, spend1Hash, [agent.address]);
     auditEntries.push({ intentHashHex: intent1, outflowLovelace: 4_000_000n });
     await advance(spend1Hash, 4_000_000n);
     expect(auditState.seq).toBe(1);
@@ -725,7 +759,7 @@ describe.skipIf(!canRun)("AegisVault devnet round-trip (Yaci)", () => {
     // =========== 6. ADVERSARIAL — 3 ADA -> unapproved attacker: REJECTED
     await expect(
       (async () =>
-        buildWith(provider, agent, await buildSpend({
+        buildWith(provider, slots, agent, await buildSpend({
           payoutLovelace: 3_000_000n,
           payoutAddress: attacker.enterpriseAddress,
           intent: "02".repeat(32),
@@ -735,7 +769,7 @@ describe.skipIf(!canRun)("AegisVault devnet round-trip (Yaci)", () => {
     // =========== 7. ADVERSARIAL — 12 ADA escalated w/o guardian: REJECTED
     await expect(
       (async () =>
-        buildWith(provider, agent, await buildSpend({
+        buildWith(provider, slots, agent, await buildSpend({
           payoutLovelace: 12_000_000n,
           payoutAddress: vendor.enterpriseAddress,
           intent: "03".repeat(32),
@@ -750,9 +784,9 @@ describe.skipIf(!canRun)("AegisVault devnet round-trip (Yaci)", () => {
       intent: intent2,
       includeGuardian: true,
     });
-    const spend2Tx = await buildWith(provider, agent, spend2Parts);
+    const spend2Tx = await buildWith(provider, slots, agent, spend2Parts);
     const spend2Hash = await signAndSubmitMulti(agent, [guardian], spend2Tx);
-    await waitForTx(provider, spend2Hash);
+    await waitForTx(provider, spend2Hash, [agent.address]);
     auditEntries.push({ intentHashHex: intent2, outflowLovelace: 12_000_000n });
     await advance(spend2Hash, 16_000_000n);
     expect(auditState.seq).toBe(2);
@@ -763,7 +797,7 @@ describe.skipIf(!canRun)("AegisVault devnet round-trip (Yaci)", () => {
     // =========== 9. ADVERSARIAL — 6 ADA (16+6=22 > 20 period cap): REJECTED
     await expect(
       (async () =>
-        buildWith(provider, agent, await buildSpend({
+        buildWith(provider, slots, agent, await buildSpend({
           payoutLovelace: 6_000_000n,
           payoutAddress: vendor.enterpriseAddress,
           intent: "05".repeat(32),
@@ -777,9 +811,9 @@ describe.skipIf(!canRun)("AegisVault devnet round-trip (Yaci)", () => {
       currentDatum: policyDatum,
       currentPolicy: POLICY,
     });
-    const pauseTx = await buildWith(provider, admin, pauseParts);
+    const pauseTx = await buildWith(provider, slots, admin, pauseParts);
     const pauseHash = await signAndSubmitMulti(admin, [guardian], pauseTx);
-    await waitForTx(provider, pauseHash);
+    await waitForTx(provider, pauseHash, [admin.address]);
     policyUtxo = await scriptOutputOf(provider, pauseHash, policyAddr);
     const pausedDatum = utxoDatum(policyUtxo) as { fields: [unknown, unknown, unknown] };
     const pausedPolicy = aegisPolicyFromData(pausedDatum.fields[0] as never);
@@ -793,7 +827,7 @@ describe.skipIf(!canRun)("AegisVault devnet round-trip (Yaci)", () => {
     POLICY.paused = true; // the live policy is paused now
     await expect(
       (async () =>
-        buildWith(provider, agent, await buildSpend({
+        buildWith(provider, slots, agent, await buildSpend({
           payoutLovelace: 2_000_000n,
           payoutAddress: vendor.enterpriseAddress,
           intent: "06".repeat(32),
@@ -801,7 +835,7 @@ describe.skipIf(!canRun)("AegisVault devnet round-trip (Yaci)", () => {
     ).rejects.toThrow();
 
     // =========== 12. Close wallet — burn NFT, deregister spenders
-    const closeTx = await buildWith(provider, admin, [
+    const closeTx = await buildWith(provider, slots, admin, [
       walletCloseParts({
         script: walletScript,
         walletTokenName: WALLET_TOKEN_NAME,

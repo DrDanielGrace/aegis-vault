@@ -87,10 +87,10 @@ td .lbl { color:var(--text); font-weight:500; }
 .tier.gold { border-top-color:var(--gold); }
 .price { font-family:"Bricolage Grotesque",sans-serif; font-weight:800; font-size:21pt; color:var(--text); margin:1.5mm 0 2.5mm; }
 .price small { font-size:10pt; color:var(--muted); font-weight:500; }
-.big { font-size:13.5pt; line-height:1.5; color:var(--text2); }
+.big { font-size:13pt; line-height:1.48; color:var(--text2); }
 .num { color:var(--gold); font-weight:700; }
 .dot { display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--ok); }
-.hero-stats { display:grid; grid-template-columns:repeat(4,1fr); gap:5mm; margin-top:10mm; }
+.hero-stats { display:grid; grid-template-columns:repeat(4,1fr); gap:5mm; margin-top:9mm; }
 .pipe {
   display:flex; align-items:center; justify-content:space-between; gap:3mm;
   background:var(--surface-alt); border:1px solid var(--border); border-radius:12px;
@@ -100,6 +100,7 @@ td .lbl { color:var(--text); font-weight:500; }
 .pipe-node strong { font-size:10.5pt; color:var(--text); }
 .pipe-node span { font-family:"JetBrains Mono",monospace; font-size:8.5pt; color:var(--muted); }
 .pipe-arr { color:var(--accent); font-family:"JetBrains Mono",monospace; font-weight:700; font-size:12pt; }
+
 .slide.s3 { padding: 11mm 16mm 11mm; }
 .slide.s3 .eyebrow { margin-bottom: 3.5mm; }
 .slide.s3 h2 { margin-bottom: 4mm; font-size: 24pt; }
@@ -108,17 +109,30 @@ td .lbl { color:var(--text); font-weight:500; }
 .slide.s3 .card.tight { padding: 4mm 5.5mm; }
 .slide.s3 h3 { font-size: 11pt; margin-bottom: 2.2mm; }
 .slide.s3 li { font-size: 10.6pt; line-height: 1.35; margin-bottom: 2mm; }
+
 .slide.s4 { padding: 10.5mm 16mm 11mm; }
 .slide.s4 .eyebrow { margin-bottom: 3.5mm; }
 .slide.s4 h2 { margin-bottom: 4mm; font-size: 23pt; }
 .slide.s4 .card.tight { padding: 4mm 5.5mm; }
 .slide.s4 h3 { font-size: 11pt; margin-bottom: 2.2mm; }
 .slide.s4 td, .slide.s4 th { padding: 1.7mm 2.5mm; font-size: 9pt; }
-.slide.s4 li { font-size: 10.2pt; line-height: 1.32; margin-bottom: 2mm; }
+.slide.s4 li { font-size: 10pt; line-height: 1.3; margin-bottom: 1.8mm; }
 .slide.s4 .grid4 { margin-top: 4mm !important; }
 .slide.s4 .kpi { padding: 3.2mm 4.5mm; }
 .slide.s4 .kpi .v { font-size: 16.5pt; margin-top: 1mm; }
 .slide.s4 .kpi .d { font-size: 8.8pt; }
+
+.slide.s5 { padding: 11mm 16mm 11mm; }
+.slide.s5 .eyebrow { margin-bottom: 3.5mm; }
+.slide.s5 h2 { margin-bottom: 4.5mm; font-size: 24pt; }
+.slide.s5 .card { padding: 5mm 6mm; }
+.slide.s5 li { font-size: 10.8pt; line-height: 1.36; margin-bottom: 2.2mm; }
+
+.slide.s6 { padding: 11mm 16mm 11mm; }
+.slide.s6 .eyebrow { margin-bottom: 3.5mm; }
+.slide.s6 h2 { margin-bottom: 4.5mm; font-size: 24pt; }
+.slide.s6 .card.tight { padding: 4.5mm 6mm; }
+.slide.s6 li { font-size: 10.6pt; line-height: 1.35; margin-bottom: 2mm; }
 </style></head><body>
 
 <!-- 1 TITLE -->
@@ -128,20 +142,20 @@ td .lbl { color:var(--text); font-weight:500; }
     Creative Grace · Cardano DevX Hackathon
   </div>
   <h1>Aegis<span class="a">Vault</span></h1>
-  <p class="sub" style="max-width:225mm">
-    On-chain guardrail smart wallet and treasury for <b>autonomous AI agents</b> on Cardano.<br>
-    Give an agent a real wallet with hard spend rules enforced by Plutus V3, so a bad transaction gets rejected on-chain before it ever lands.
+  <p class="sub" style="max-width:228mm">
+    On-chain guardrail smart wallet for <b>autonomous AI agents</b> on Cardano, built for <b>Travel, Aviation &amp; Aerospace Ops</b>.<br>
+    Give an AI travel copilot or fleet agent a capped Cardano wallet enforced by Plutus V3, so bad spends get blocked on-chain before they ever land.
   </p>
-  <div style="margin-top:8mm;display:flex;gap:3.5mm;flex-wrap:wrap;">
+  <div style="margin-top:7.5mm;display:flex;gap:3.5mm;flex-wrap:wrap;">
     <span class="tag"><span class="dot"></span> LIVE ON CARDANO PREPROD</span>
     <span class="tag b">PLUTUS V3 · CONTRACTSLIBRARY v0.2.0</span>
-    <span class="tag g">538 AIKEN CHECKS · 12 FRONTEND PROOFS</span>
+    <span class="tag g">LIVE FAA + ORBITAL x402 FEEDS · 538 AIKEN CHECKS</span>
   </div>
   <div class="hero-stats">
     <div class="kpi"><div class="k">Live Preprod Txs</div><div class="v ok">11 Confirmed</div><div class="d">Vault, vesting, spends, pause</div></div>
     <div class="kpi"><div class="k">Plutus V3 Red-Team</div><div class="v ac">7 / 7 Live</div><div class="d">2 pass, 5 attacks blocked</div></div>
-    <div class="kpi"><div class="k">Warm API Speed</div><div class="v gold">3.9 ms</div><div class="d">Pre-warmed 15s Preprod sync</div></div>
-    <div class="kpi"><div class="k">x402 Payment Gate</div><div class="v">402 -> 200</div><div class="d">Verified against Preprod tx</div></div>
+    <div class="kpi"><div class="k">Warm API Speed</div><div class="v gold">&lt; 5 ms</div><div class="d">Preprod + FAA + Launch sync</div></div>
+    <div class="kpi"><div class="k">x402 Payment Gate</div><div class="v">402 -&gt; 200</div><div class="d">Unlocks live FAA &amp; Space ops</div></div>
   </div>
   <div class="foot">
     <span>hackathon.creativegrace.tech/devX · github.com/DrDanielGrace/aegis-vault</span>
@@ -152,28 +166,28 @@ td .lbl { color:var(--text); font-weight:500; }
 <!-- 2 PROBLEM -->
 <section class="slide">
   <div class="eyebrow">The Problem</div>
-  <h2>AI agents hold real keys.<br><span class="a">One mistake drains the wallet.</span></h2>
+  <h2>AI agents need real budgets.<br><span class="a">Nobody trusts them with a raw key.</span></h2>
   <div class="grid2">
     <div class="card">
       <h3>
         <span class="ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></span>
-        What breaks today
+        What breaks for daily users &amp; ops teams
       </h3>
       <ul>
-        <li>Trading bots, DAO ops agents, and x402 payment agents have to sign transactions <b>without a human clicking approve every time</b>.</li>
-        <li>If the agent holds a raw private key, one <b>prompt injection</b>, leaked key, or bad API response can empty the entire treasury in a single transaction.</li>
-        <li>Cardano DAOs and protocols manage <b>$100M+ in ADA</b>, and more of those operations are moving to automated software.</li>
+        <li>When an FAA Ground Stop hits, travelers and ops teams want an AI agent to buy live delay alerts, lounge passes, or emergency rebooking <b>without waiting for manual approval on every $2 spend</b>.</li>
+        <li>With a raw key or bank card, one <b>prompt injection</b>, fake booking site, or looping agent drains the entire account in seconds.</li>
+        <li>Global users (for example builders in Lagos or remote teams) cannot even get US virtual AI corporate cards like Ramp or Privacy.com.</li>
       </ul>
     </div>
     <div class="card">
       <h3>
         <span class="ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg></span>
-        Why current workarounds fall short
+        Why cards and EVM workarounds fail
       </h3>
       <ul>
-        <li><b>Standard multisigs:</b> Need human signatures on every spend. Too slow for high-frequency or micropayment agents.</li>
-        <li><b>Off-chain policy servers:</b> Only guard the server, not the wallet. Anyone who gets the key bypasses the server completely.</li>
-        <li><b>Naive allowlists:</b> Check output addresses without checking net value flow, so an attacker can hide theft inside a change output.</li>
+        <li><b>Credit cards:</b> 2.9% + $0.30 fees kill $0.10 to $2.00 x402 agent micropayments, and limits sit on a centralized server.</li>
+        <li><b>EVM / Solana wallets:</b> A hallucinating agent still pays real gas on every reverted tx, and ERC-20 <span class="mono">approve()</span> leaks drain funds.</li>
+        <li><b>Naive allowlists:</b> Check output addresses without checking net value flow, so an attacker hides theft inside a change output.</li>
       </ul>
     </div>
   </div>
@@ -185,26 +199,26 @@ td .lbl { color:var(--text); font-weight:500; }
   <div class="eyebrow">The Solution</div>
   <h2>Hard spend limits <span class="a">enforced on-chain</span></h2>
   <div class="pipe">
-    <div class="pipe-node"><strong>Linear Vesting</strong><span>atomic funding</span></div>
-    <span class="pipe-arr">-></span>
+    <div class="pipe-node"><strong>Linear Vesting</strong><span>trip / fleet runway</span></div>
+    <span class="pipe-arr">-&gt;</span>
     <div class="pipe-node"><strong>Smart Wallet UTxO</strong><span>ContractsLibrary v0.2.0</span></div>
-    <span class="pipe-arr">-></span>
+    <span class="pipe-arr">-&gt;</span>
     <div class="pipe-node"><strong>4x Withdraw-0 Guardrails</strong><span>Guard · Audit · Period · Fee</span></div>
-    <span class="pipe-arr">-></span>
+    <span class="pipe-arr">-&gt;</span>
     <div class="pipe-node"><strong>Allowlisted Payee</strong><span>net outflow only</span></div>
   </div>
   <div class="grid3">
     <div class="card tight">
       <h3 class="ok">Circuit Breaker</h3>
-      <ul><li class="ok">Guardian <b>EmergencyPause</b> takes effect with <b>zero delay</b></li><li class="ok">Unpausing requires the Admin timelock, so Guardian can never unfreeze</li></ul>
+      <ul><li class="ok">Guardian <b>EmergencyPause</b> freezes the vault with <b>zero delay</b></li><li class="ok">Unpausing requires the Admin timelock, so Guardian can never unfreeze</li></ul>
     </div>
     <div class="card tight">
       <h3 class="ok">Net-Outflow Allowlist</h3>
-      <ul><li class="ok">Checks <b>net</b> value flow per address, not just outputs</li><li class="ok">Blocks fee-payer change siphoning down to 1 lovelace</li></ul>
+      <ul><li class="ok">Checks <b>net</b> value flow per address, not just outputs</li><li class="ok">Blocks phishing payees and change siphoning down to 1 lovelace</li></ul>
     </div>
     <div class="card tight">
       <h3 class="ok">Tiered Escalation</h3>
-      <ul><li class="ok">Agent spends solo under <b>10 ADA</b></li><li class="ok">At or above 10 ADA requires Guardian co-signature</li></ul>
+      <ul><li class="ok">Agent pays small feeds solo under <b>10 ADA</b></li><li class="ok">Big spends (rebooking / fuel) require Guardian co-signature</li></ul>
     </div>
     <div class="card tight">
       <h3 class="ok">Velocity &amp; Lifetime Caps</h3>
@@ -212,11 +226,11 @@ td .lbl { color:var(--text); font-weight:500; }
     </div>
     <div class="card tight">
       <h3 class="ok">On-Chain Audit Trail</h3>
-      <ul><li class="ok"><b>Blake2b-256 hash chain</b> stored in wallet datum</li><li class="ok">Every spend commits a 32-byte intent hash</li></ul>
+      <ul><li class="ok"><b>Blake2b-256 hash chain</b> stored in wallet datum</li><li class="ok">Commits live FAA / launch / receipt intent hash per spend</li></ul>
     </div>
     <div class="card tight">
       <h3 class="ok">CIP-33 Reference Scripts</h3>
-      <ul><li class="ok">All 4 spenders deployed as CIP-33 ref scripts</li><li class="ok">Keeps recurring agent transactions small and cheap</li></ul>
+      <ul><li class="ok">All 4 spenders deployed as CIP-33 ref scripts</li><li class="ok">Keeps recurring agent micropayments small and cheap</li></ul>
     </div>
   </div>
   <div class="foot"><span>ContractsLibrary smart_wallet + settings + linear_vesting + 3 custom Plutus V3 validators</span><span>3/8</span></div>
@@ -225,7 +239,7 @@ td .lbl { color:var(--text); font-weight:500; }
 <!-- 4 LIVE PROOF & FLIGHT DECK -->
 <section class="slide s4">
   <div class="eyebrow">Live on Cardano Preprod · Flight Deck UI</div>
-  <h2>Real contracts, <span class="a">interactive attack lab</span></h2>
+  <h2>Real contracts, <span class="a">live FAA + orbital x402 lab</span></h2>
   <div class="grid2">
     <div class="card tight">
       <h3>Live Preprod Proof Transactions</h3>
@@ -243,135 +257,136 @@ td .lbl { color:var(--text); font-weight:500; }
     <div class="card tight">
       <h3 class="gold">Hosted Command Center (/devX)</h3>
       <ul>
-        <li class="ok"><b>Try to Break AegisVault Sandbox:</b> Pick any amount (1 to 30 ADA), swap payees (vendor, attacker, change-siphon), toggle Guardian or Pause, and run the <b>real compiled Plutus V3 validator</b> in under 1 second.</li>
-        <li class="ok"><b>Editorial SaaS Flight Deck:</b> 7 workspace views, animated radial cap gauges, dark/light theme, and <b>3.9 ms</b> pre-warmed API cache synced every 15s via Demeter.</li>
-        <li class="ok"><b>1-Click Live x402 Gate:</b> Triggers HTTP 402, verifies real Preprod tx <span class="mono" style="color:var(--accent)">08fde324</span>, and unlocks data with HTTP 200.</li>
-        <li class="ok"><b>DevX Quickstart:</b> Copy-paste MeshJS SDK code, live x402 cURL, and AI Agent MCP tool schema.</li>
+        <li class="ok"><b>Live Travel &amp; Aerospace Feed:</b> Real-time <b>FAA airport delays</b>, <b>Launch Library 2</b> orbital missions, and <b>AWC METAR</b> weather committed as a 32-byte Blake2b-256 snapshot hash.</li>
+        <li class="ok"><b>Plutus V3 Attack Sandbox:</b> 1-click Travel &amp; Aerospace presets (<i>Flight-Alert x402</i>, <i>Emergency Rebook</i>, <i>Fake Booking Phish</i>, <i>FAA Ground Stop Freeze</i>) evaluated against real compiled Plutus V3.</li>
+        <li class="ok"><b>1-Click Live x402 Gate:</b> Triggers HTTP 402, verifies real Preprod tx <span class="mono" style="color:var(--accent)">08fde324</span>, and unlocks the live FAA + orbital feed with HTTP 200.</li>
+        <li class="ok"><b>Fast Editorial SaaS UI:</b> 7 workspace views, radial gauges, <b>&lt;5 ms</b> warm API cache, and copy-paste MeshJS / cURL / MCP quickstart.</li>
       </ul>
     </div>
   </div>
-  <div class="grid4" style="margin-top:5mm">
+  <div class="grid4" style="margin-top:4mm">
     <div class="kpi"><div class="k">Aiken Security</div><div class="v ok">538 / 538</div><div class="d">38 unit + 500 fuzz</div></div>
     <div class="kpi"><div class="k">Off-Chain &amp; E2E</div><div class="v ac">22 / 22</div><div class="d">Yaci DevKit full flow</div></div>
-    <div class="kpi"><div class="k">Frontend Plutus V3</div><div class="v gold">12 / 12</div><div class="d">Red-team, sandbox, x402</div></div>
-    <div class="kpi"><div class="k">Audit Chain</div><div class="v">Verified</div><div class="d">Browser Blake2b-256 check</div></div>
+    <div class="kpi"><div class="k">Frontend Tests</div><div class="v gold">18 / 18</div><div class="d">Plutus V3, x402, FAA</div></div>
+    <div class="kpi"><div class="k">Audit Chain</div><div class="v">Verified</div><div class="d">Browser Blake2b-256</div></div>
   </div>
   <div class="foot"><span>Live now at https://hackathon.creativegrace.tech/devX · all txs on preprod.cardanoscan.io</span><span>4/8</span></div>
 </section>
 
-<!-- 5 MARKET -->
-<section class="slide">
-  <div class="eyebrow">Market Opportunity</div>
-  <h2>Every autonomous agent needs <span class="a">custody guardrails</span></h2>
+<!-- 5 DAILY USERS + VERTICAL -->
+<section class="slide s5">
+  <div class="eyebrow">Real Users &amp; Market Wedge</div>
+  <h2>Built for daily travelers, <span class="a">built to scale to fleets</span></h2>
   <div class="grid3">
     <div class="card">
-      <h3>DAO &amp; Catalyst Treasuries</h3>
+      <h3>Daily Travelers (Consumer)</h3>
       <ul>
-        <li><b>$100M+ in ADA</b> managed by protocols and treasuries.</li>
-        <li>Budget limits and approved vendors enforced by code, not trust.</li>
+        <li>Fund a trip budget or monthly allowance via <span class="mono">linear_vesting</span>.</li>
+        <li>AI copilot pays x402 flight alerts &amp; lounges solo; taps you to co-sign emergency rebooking.</li>
+        <li>One-tap freeze after landing + auditable receipt trail.</li>
       </ul>
     </div>
     <div class="card">
-      <h3>AI Trading &amp; Ops Bots</h3>
+      <h3>Corporate Travel &amp; Aviation</h3>
       <ul>
-        <li>Automated rebalancing and liquidity ops with strict hourly caps.</li>
-        <li>Zero-delay circuit breaker stops damage if a host gets hacked.</li>
+        <li>Per-trip and per-crew caps with approved airline, hotel, and FBO vendor allowlists.</li>
+        <li>Works globally (Lagos, London, Dallas) with Cardano stablecoins and zero card borders.</li>
       </ul>
     </div>
     <div class="card">
-      <h3>x402 Machine Commerce</h3>
+      <h3>Drone &amp; Space Fleet Ops</h3>
       <ul>
-        <li>Agents paying APIs and data providers over HTTP 402.</li>
-        <li>Tamper-evident Blake2b-256 audit log ready for compliance teams.</li>
+        <li>Autonomous drone delivery &amp; satellite ground-station networks paying per-pass telemetry via x402.</li>
+        <li>Zero-delay circuit breaker freezes fleet spend during FAA Ground Stops or host breaches.</li>
       </ul>
     </div>
   </div>
-  <div class="card" style="margin-top:6mm">
-    <p class="big">Teams want to automate payments with AI agents, but no serious treasury will hand an LLM an unconstrained private key. AegisVault sits between the <span class="num">agent and the treasury</span>, giving teams hard on-chain limits so they can automate safely.</p>
+  <div class="card" style="margin-top:5.5mm">
+    <p class="big"><b>Two doors, one protocol:</b> Everyday travelers understand a capped AI trip wallet in 5 seconds, driving organic adoption. The exact same ContractsLibrary vaults power high-margin B2B custody for aviation ops, corporate travel, and DAO treasuries ($100M+ ADA).</p>
   </div>
-  <div class="foot"><span>AegisVault · Market</span><span>5/8</span></div>
+  <div class="foot"><span>AegisVault · Users &amp; Market</span><span>5/8</span></div>
 </section>
 
 <!-- 6 BUSINESS MODEL -->
-<section class="slide">
+<section class="slide s6">
   <div class="eyebrow">Business Model &amp; Profitability</div>
-  <h2>Open core validators, <span class="a">paid custody SaaS</span></h2>
+  <h2>Consumer funnel, <span class="a">high-margin B2B SaaS</span></h2>
   <div class="grid3">
     <div class="card tier tight">
-      <h3>Open Source</h3>
-      <div class="price">$0</div>
-      <ul><li>Core Plutus V3 validators</li><li>CIP-33 deployment scripts</li><li class="gold">Drives developer trust &amp; adoption</li></ul>
+      <h3>Traveler / Open Core</h3>
+      <div class="price">$0 <small>or $9/mo alerts</small></div>
+      <ul><li>Self-custody trip vaults (open source)</li><li>0.25% fee on optional x402 relayer</li><li class="gold">Global consumer acquisition</li></ul>
     </div>
     <div class="card tier tight">
       <h3>Pro SaaS</h3>
-      <div class="price">$199<small>/mo per vault</small></div>
-      <ul><li>Managed Guardian alerts &amp; pause</li><li>Policy analytics + x402 SDK</li><li>Compliance audit chain exports</li></ul>
+      <div class="price">$199<small>/mo per treasury</small></div>
+      <ul><li>Managed FAA/weather Guardian alerts</li><li>Policy analytics + x402 SDK</li><li>Compliance audit chain exports</li></ul>
     </div>
     <div class="card tier gold tight">
-      <h3 class="gold">Enterprise / DAO</h3>
+      <h3 class="gold">Enterprise / Fleet</h3>
       <div class="price">$1,500<small>/mo</small></div>
-      <ul><li>Custom withdraw-0 spend modules</li><li>Hosted relayer SLA + fleet view</li><li>Hardware-wallet Guardian flow</li></ul>
+      <ul><li>Custom withdraw-0 spend modules</li><li>Hosted relayer SLA + fleet dashboard</li><li>Hardware-wallet Guardian escalation</li></ul>
     </div>
   </div>
-  <div class="grid3" style="margin-top:5.5mm">
+  <div class="grid3" style="margin-top:5mm">
     <div class="kpi"><div class="k">Monthly Infra Cost</div><div class="v">$1.5K<small style="font-size:10pt;color:var(--muted)">/mo</small></div><div class="d">Demeter + lean API hosting</div></div>
-    <div class="kpi"><div class="k">Break-Even Point</div><div class="v ok">8 Pro or 2 Ent</div><div class="d">Profitable fast with small team</div></div>
-    <div class="kpi"><div class="k">Year-1 Target ARR</div><div class="v gold">$280K+</div><div class="d">40 Pro + 10 Enterprise + relay fees</div></div>
+    <div class="kpi"><div class="k">Break-Even Point</div><div class="v ok">8 Pro or 2 Ent</div><div class="d">Profitable fast as a lean team</div></div>
+    <div class="kpi"><div class="k">Year-1 Target ARR</div><div class="v gold">$280K+</div><div class="d">40 Pro + 10 Ent + consumer relay fees</div></div>
   </div>
-  <p class="sub" style="margin-top:4.5mm;font-size:11pt">Additional revenue: optional <b>5 bps</b> execution fee on relayer-assisted agent settlements (~85% gross margin at scale).</p>
+  <p class="sub" style="margin-top:4mm;font-size:10.8pt">Unit economics: ~85% gross margin at scale, combining recurring B2B custody SaaS with consumer relayer &amp; x402 settlement fees.</p>
   <div class="foot"><span>AegisVault · Business Model</span><span>6/8</span></div>
 </section>
 
 <!-- 7 WHY CARDANO -->
 <section class="slide">
-  <div class="eyebrow">Why Cardano · Technical Edge</div>
-  <h2>Why Cardano fits this <span class="a">better than EVM</span></h2>
+  <div class="eyebrow">Why Cardano · Technical Moat</div>
+  <h2>Why this belongs on <span class="a">Cardano eUTxO</span></h2>
   <div class="grid2">
     <div class="card">
-      <h3>Cardano eUTxO Advantages</h3>
+      <h3>Cardano vs. EVM &amp; Traditional Rails</h3>
       <ul>
-        <li><b>Deterministic pre-flight checks:</b> Exact fees and pass/fail results are known locally before hitting the chain. Agents do not burn gas on failed transactions.</li>
-        <li><b>Withdraw-0 composability:</b> Policies attach as independent stake scripts via ContractsLibrary, so vesting claims and vault deposits run cleanly in one transaction.</li>
-        <li><b>CIP-33 reference scripts:</b> Validators live on-chain once and get referenced cheaply on every agent payment.</li>
+        <li><b>$0 wasted on blocked agent spends:</b> Plutus V3 validates deterministically off-chain before submission. A looping or hijacked AI agent does not burn gas on failed transactions.</li>
+        <li><b>No ERC-20 <span class="mono">approve()</span> exploits:</b> UTxO accounting exposes every input and output asset in one atomic transaction, so net-outflow allowlists hold down to 1 lovelace.</li>
+        <li><b>Withdraw-0 + CIP-33 composition:</b> <span class="mono">linear_vesting</span> and 4 guardrail spenders run together cheaply in one transaction via ContractsLibrary.</li>
       </ul>
     </div>
     <div class="card">
       <h3>What Sets AegisVault Apart</h3>
       <ul>
-        <li><b>Real net-outflow math:</b> Blocks change-siphoning attacks that fool basic output-address allowlists (tested across 500 fuzz runs).</li>
-        <li><b>Asymmetric pause design:</b> Guardian can freeze instantly with zero delay, but can never unfreeze or rewrite policies.</li>
-        <li><b>Working product today:</b> Deployed on Preprod with a fast live dashboard, live Plutus V3 attack sandbox, and real x402 verification.</li>
+        <li><b>Borderless from day one:</b> Works the same for a traveler in Lagos, London, or New York using ADA or Cardano stablecoins (USDM / USDA).</li>
+        <li><b>Asymmetric pause design:</b> Guardian freezes in 1 block with zero delay, but can never unfreeze or alter policies.</li>
+        <li><b>Working proof live today:</b> Preprod contracts + live FAA/orbital x402 feeds + real Plutus V3 sandbox you can test right now.</li>
       </ul>
     </div>
   </div>
-  <div class="foot"><span>AegisVault · Technical Edge</span><span>7/8</span></div>
+  <div class="foot"><span>AegisVault · Why Cardano</span><span>7/8</span></div>
 </section>
 
 <!-- 8 ROADMAP -->
 <section class="slide">
   <div class="eyebrow">90-Day Mainnet Plan</div>
-  <h2>From Preprod proof to <span class="a">mainnet custody</span></h2>
+  <h2>From Preprod proof to <span class="a">mainnet launch</span></h2>
   <div class="grid2">
     <div class="card">
       <h3 class="ok">Days 1 to 45: Harden</h3>
       <ul>
-        <li class="ok">Independent smart contract review &amp; audit with <b>AlwaysTrue</b></li>
-        <li class="ok">Hardware wallet &amp; Lace / Eternl Guardian approval flow</li>
-        <li class="ok">Publish TypeScript SDK + MCP / LangGraph agent adapters</li>
+        <li class="ok">Smart contract audit &amp; review with <b>AlwaysTrue</b></li>
+        <li class="ok">Mobile Guardian tap-to-approve UX (Lace / Eternl / hardware wallets)</li>
+        <li class="ok">Publish TypeScript SDK + MCP / LangGraph travel &amp; fleet adapters</li>
       </ul>
     </div>
     <div class="card">
-      <h3 class="gold">Days 46 to 90: Launch</h3>
+      <h3 class="gold">Days 46 to 90: Ship</h3>
       <ul>
-        <li class="gold">Deploy mainnet vaults (Cardano Foundation $5K mainnet milestone)</li>
-        <li class="gold">Onboard first <b>10 Cardano DAO / Catalyst pilot treasuries</b></li>
-        <li class="gold">Launch managed x402 relayer with 5 bps settlement fee</li>
+        <li class="gold">Deploy mainnet vaults with USDM support (Cardano Foundation $5K milestone)</li>
+        <li class="gold">Launch consumer AI Travel Trip Vault beta + <b>10 pilot B2B / DAO treasuries</b></li>
+        <li class="gold">Turn on managed x402 telemetry relayer &amp; Pro SaaS billing</li>
       </ul>
     </div>
   </div>
   <div class="card" style="margin-top:6mm;text-align:center;padding:6mm 8mm;">
     <div class="eyebrow" style="margin-bottom:2mm">AegisVault · Creative Grace</div>
-    <p class="big"><span class="num">AI agents are going to move real money.</span> AegisVault gives them hard on-chain limits they cannot bypass.</p>
+    <p class="big"><span class="num">AI agents are going to move real money.</span> AegisVault gives travelers and fleets hard Cardano limits they cannot bypass.</p>
     <p class="mono" style="margin-top:3.5mm;font-size:10pt;color:var(--accent)">https://hackathon.creativegrace.tech/devX  ·  https://github.com/DrDanielGrace/aegis-vault</p>
   </div>
   <div class="foot"><span>Daniel Grace · Creative Grace · Cardano DevX Hackathon</span><span>8/8</span></div>

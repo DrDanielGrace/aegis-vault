@@ -5,6 +5,7 @@
  *   GET  /api/vault/state         live Preprod vault telemetry (decoded datums + audit chain)
  *   POST /api/redteam/run         real Plutus V3 evaluations - 7 scenario gauntlet
  *   GET  /api/x402/intelligence   HTTP-402 paid endpoint (?txHash= to unlock)
+ *   GET  /api/aerospace/feed      live FAA + orbital launch + METAR snapshot (Blake2b-256 committed)
  *   POST /api/tx/build            unsigned CBOR for CIP-30 browser wallets
  */
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
@@ -26,6 +27,7 @@ import {
   type SandboxParams,
 } from "./redteam.js";
 import { x402Challenge, x402Verify } from "./x402.js";
+import { getAerospaceFeedCached, warmAerospaceCache } from "./aerospace.js";
 import { buildUnsigned, type TxBuildRequest } from "./txbuild.js";
 
 const PORT = Number(process.env.FRONTEND_PORT ?? 4173);
@@ -109,6 +111,11 @@ const server = createServer(async (req, res) => {
         200,
         hasOverride ? await vaultState(cfg) : await vaultStateCached(cfg, fresh),
       );
+    }
+
+    if (path === "/api/aerospace/feed") {
+      const fresh = url.searchParams.get("fresh") === "1";
+      return json(res, 200, await getAerospaceFeedCached(fresh));
     }
 
     if (path === "/api/redteam/run" && req.method === "POST") {
@@ -195,4 +202,5 @@ server.listen(PORT, () => {
   // Plutus V3 scoreboard in single-digit milliseconds.
   warmVaultCache(cfg);
   warmRedTeamCache();
+  warmAerospaceCache();
 });

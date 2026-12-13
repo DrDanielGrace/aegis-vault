@@ -395,10 +395,21 @@ export function simTxBuilder(world: SimWorld): TxBuilder {
 
 /** Current sim slot and its POSIX-ms bounds for a tx validity window. */
 export function simValidity(world: SimWorld, now = Date.now()) {
-  const slot =
+  let slot =
     Math.floor((now - world.slots.zeroTime) / world.slots.slotLength) +
     world.slots.zeroSlot;
   const start = (s: number) =>
     world.slots.zeroTime + (s - world.slots.zeroSlot) * world.slots.slotLength;
-  return { from: start(slot), until: start(slot + 120) };
+  // The rolling period validator requires upper <= period_end(lower). In the
+  // last seconds of an hour the +120 slot window would cross the boundary;
+  // shift the window into the next period instead and clamp the upper bound.
+  let from = start(slot);
+  let periodEnd = (Math.floor(from / PERIOD_INTERVAL_MS) + 1) * PERIOD_INTERVAL_MS;
+  if (periodEnd - from < 10_000) {
+    slot -= 15;
+    from = start(slot);
+    periodEnd = (Math.floor(from / PERIOD_INTERVAL_MS) + 1) * PERIOD_INTERVAL_MS;
+  }
+  const until = Math.min(start(slot + 120), periodEnd - world.slots.slotLength);
+  return { from, until };
 }

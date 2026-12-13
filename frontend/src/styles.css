@@ -758,3 +758,26 @@ details summary:hover { color: var(--accent); }
   .hero { padding: 22px 20px; }
   .gauges { flex-wrap: wrap; }
 }
+
+/* ---- aviation & space ops ---- */
+.aero-card h3 svg, .aero-unlocked h4 svg { vertical-align: -2px; margin-right: 6px; color: var(--accent); }
+.aero-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-top: 12px; }
+.aero-col { min-width: 0; }
+.aero-head { display: flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--text2); margin-bottom: 8px; }
+.aero-head svg { color: var(--accent); }
+.aero-big { font-size: 19px; font-weight: 800; letter-spacing: -0.01em; margin: 2px 0 4px; }
+.ok-text { color: var(--ok); }
+.warn-text { color: var(--gold); }
+.aero-launch { padding: 7px 0; border-top: 1px solid var(--border); }
+.aero-launch:first-of-type { border-top: none; }
+.aero-launch-name { font-size: 13.5px; }
+.aero-metars { display: flex; flex-wrap: wrap; gap: 6px; }
+.aero-foot { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); flex-wrap: wrap; gap: 10px; }
+.aero-unlocked { margin-top: 12px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-alt); }
+.badge.gold { color: var(--gold); border-color: var(--gold); }
+.preset-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
+.preset-label { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--text2); margin-right: 4px; }
+.preset-label svg { color: var(--accent); }
+.btn.preset { font-size: 12.5px; padding: 5px 11px; }
+.small-btn { font-size: 11.5px; padding: 3px 9px; display: inline-flex; align-items: center; gap: 5px; }
+@media (max-width: 960px) { .aero-grid { grid-template-columns: 1fr; } }

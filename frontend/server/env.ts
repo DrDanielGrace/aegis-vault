@@ -61,7 +61,7 @@ export interface ProviderOverride {
 
 /**
  * Resolve the active provider. Request headers (`X-Provider-*`) win over the
- * server environment so judges can switch providers live in the UI.
+ * server environment so the provider can be switched via env vars or request headers.
  */
 export function resolveProvider(override: ProviderOverride = {}): ProviderConfig {
   const network = ((process.env.CARDANO_NETWORK ?? "preprod").trim() ||

@@ -11,6 +11,7 @@ import { bytesToHex } from "@noble/hashes/utils";
 import type { ProviderConfig } from "./env.js";
 import { loadDeployment } from "./vault.js";
 import { ADDRS } from "./world.js";
+import { getAerospaceFeedCached } from "./aerospace.js";
 
 export const X402_PRICE = "4000000"; // 4 ADA
 export const X402_INTENT_LABEL = "x402-agent-intel-feed";
@@ -57,7 +58,7 @@ export function x402Challenge(network: string): {
 }
 
 const INTELLIGENCE = {
-  feed: "aegis-agentic-defi-risk",
+  feed: "aegis-aerospace-and-defi-ops",
   asOf: new Date().toISOString(),
   signals: [
     { market: "ADA/DJED", risk: "low", note: "stable pair; normal slippage expected" },
@@ -130,7 +131,7 @@ export async function x402Verify(
         cardanoscan: scan(txHash, cfg.network),
         vaultAddressMatched: vaultTouched ?? null,
         intentHashHex: X402_INTENT_HASH,
-        payload: INTELLIGENCE,
+        payload: { ...INTELLIGENCE, aerospaceOps: await getAerospaceFeedCached() },
       },
     };
   } catch (err) {
