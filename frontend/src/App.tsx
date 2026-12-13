@@ -249,13 +249,26 @@ export function App() {
   const connect = async (name: string) => {
     const w = cardanoNs()[name];
     if (!w) return;
-    const api = await w.enable();
-    setWalletApi(api);
-    setWalletName(name);
+    try {
+      const api = await w.enable();
+      setWalletApi(api);
+      setWalletName(name);
+      setWalletMenuOpen(false);
+      const addrs = await api.getUsedAddresses();
+      const raw = addrs[0] ?? (await api.getChangeAddress?.());
+      setWalletAddr(raw ?? "");
+      toast(`Connected ${name}`);
+    } catch (e) {
+      toast(`Wallet connect cancelled: ${e instanceof Error ? e.message : String(e)}`, "err");
+    }
+  };
+
+  const disconnect = () => {
+    setWalletApi(null);
+    setWalletName("");
+    setWalletAddr("");
     setWalletMenuOpen(false);
-    const addrs = await api.getUsedAddresses();
-    const raw = addrs[0] ?? (await api.getChangeAddress?.());
-    setWalletAddr(raw ?? "");
+    toast("Wallet disconnected", "info");
   };
 
   const request402 = async () => {
@@ -423,10 +436,12 @@ export function App() {
               </button>
               <WalletCluster
                 walletName={walletName}
+                walletAddr={walletAddr}
                 walletMenuOpen={walletMenuOpen}
                 setWalletMenuOpen={setWalletMenuOpen}
                 detectedWallets={detectedWallets}
                 connect={connect}
+                disconnect={disconnect}
               />
             </div>
           </header>
@@ -455,10 +470,12 @@ export function App() {
                   </button>
                   <WalletCluster
                     walletName={walletName}
+                    walletAddr={walletAddr}
                     walletMenuOpen={walletMenuOpen}
                     setWalletMenuOpen={setWalletMenuOpen}
                     detectedWallets={detectedWallets}
                     connect={connect}
+                    disconnect={disconnect}
                   />
                   <button className="icon-btn" title="Sync now" onClick={syncNow} disabled={syncing}>
                     {syncing ? <span className="spin" /> : <IcoRefresh />}
@@ -755,37 +772,49 @@ function headers(sel?: ProviderSel): Record<string, string> {
   return { "x-provider-kind": sel.kind, "x-provider-key": sel.key, "x-provider-url": sel.url };
 }
 
-function WalletCluster({ walletName, walletMenuOpen, setWalletMenuOpen, detectedWallets, connect }: {
+function WalletCluster({ walletName, walletAddr, walletMenuOpen, setWalletMenuOpen, detectedWallets, connect, disconnect }: {
   walletName: string;
+  walletAddr: string;
   walletMenuOpen: boolean;
   setWalletMenuOpen: (v: boolean) => void;
   detectedWallets: string[];
   connect: (name: string) => void;
+  disconnect: () => void;
 }) {
-  if (walletName) {
-    return (
-      <span className="pill wallet">
-        <IcoWallet width={13} /> {walletName}
-      </span>
-    );
-  }
   return (
     <span className="wallet-menu">
-      <button className="pill dim" onClick={() => setWalletMenuOpen(!walletMenuOpen)}>
-        <IcoWallet width={13} /> connect wallet
+      <button
+        className={`pill ${walletName ? "wallet" : "dim"}`}
+        onClick={() => setWalletMenuOpen(!walletMenuOpen)}
+      >
+        <IcoWallet width={13} /> {walletName || "connect wallet"}
       </button>
       {walletMenuOpen && (
         <span className="wallet-list">
-          {detectedWallets.length
-            ? detectedWallets.map((w) => (
-                <button key={w} onClick={() => connect(w)}>{w}</button>
-              ))
-            : (
-              <em>
-                No CIP-30 wallet detected. Install{" "}
-                <a href="https://www.lace.io" target="_blank" rel="noreferrer">Lace</a> or Eternl (Preprod).
-              </em>
-            )}
+          {walletName && (
+            <>
+              <span className="wallet-status">
+                Connected: <strong>{walletName}</strong>
+                {walletAddr && <span className="mono">{short(walletAddr, 14)}</span>}
+              </span>
+              {detectedWallets.filter((w) => w !== walletName).map((w) => (
+                <button key={w} onClick={() => connect(w)}>Switch to {w}</button>
+              ))}
+              <button className="wallet-disconnect" onClick={disconnect}>Disconnect wallet</button>
+            </>
+          )}
+          {!walletName && (
+            detectedWallets.length
+              ? detectedWallets.map((w) => (
+                  <button key={w} onClick={() => connect(w)}>{w}</button>
+                ))
+              : (
+                <em>
+                  No CIP-30 wallet detected. Install{" "}
+                  <a href="https://www.lace.io" target="_blank" rel="noreferrer">Lace</a> or Eternl (Preprod).
+                </em>
+              )
+          )}
         </span>
       )}
     </span>
